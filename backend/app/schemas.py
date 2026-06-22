@@ -100,3 +100,16 @@ class LeadOut(LeadBase):
     assignee: AssigneeOut | None = None
     created_at: datetime
     updated_at: datetime
+
+
+# ---- Import ----
+class ImportPreviewOut(BaseModel):
+    columns: list[str]
+    sample: list[dict]
+    total_rows: int
+
+
+class ImportResultOut(BaseModel):
+    total_rows: int
+    created: int
+    skipped_duplicates: int
