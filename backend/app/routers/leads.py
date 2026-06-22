@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..db import get_db
 from ..deps import get_current_user, require_admin
-from ..models import Lead, Role, Stage, User
-from ..schemas import LeadCreate, LeadOut, LeadUpdate
+from ..models import ActivityLog, Lead, Role, Stage, User
+from ..schemas import ActivityOut, LeadCreate, LeadOut, LeadUpdate
+from ..services import activity
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -73,17 +74,35 @@ def get_lead(
     return _visible_lead_or_404(db, lead_id, user)
 
 
+@router.get("/{lead_id}/activity", response_model=list[ActivityOut])
+def lead_activity(
+    lead_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    _visible_lead_or_404(db, lead_id, user)
+    stmt = (
+        select(ActivityLog)
+        .options(joinedload(ActivityLog.user))
+        .where(ActivityLog.lead_id == lead_id)
+        .order_by(ActivityLog.created_at.desc())
+    )
+    return db.scalars(stmt).all()
+
+
 @router.post("", response_model=LeadOut, status_code=201)
 def create_lead(
     payload: LeadCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    admin: User = Depends(require_admin),
 ):
     data = payload.model_dump()
     if not data.get("stage_id"):
         data["stage_id"] = _default_stage_id(db)
     lead = Lead(**data)
     db.add(lead)
+    db.flush()
+    activity.log(db, lead.id, admin.id, "created", "Lead created")
     db.commit()
     db.refresh(lead)
     return lead
@@ -101,6 +120,22 @@ def update_lead(
     # Only admins may reassign leads
     if "assigned_to" in data and user.role != Role.admin:
         data.pop("assigned_to")
+
+    # Capture changes worth logging before applying
+    if "stage_id" in data and data["stage_id"] != lead.stage_id:
+        old = db.get(Stage, lead.stage_id)
+        new = db.get(Stage, data["stage_id"])
+        activity.log(
+            db, lead.id, user.id, "stage_changed",
+            f"{old.name if old else '?'} → {new.name if new else '?'}",
+        )
+    if "assigned_to" in data and data["assigned_to"] != lead.assigned_to:
+        new_user = db.get(User, data["assigned_to"]) if data["assigned_to"] else None
+        activity.log(
+            db, lead.id, user.id, "assigned",
+            f"Assigned to {new_user.name}" if new_user else "Unassigned",
+        )
+
     for k, v in data.items():
         setattr(lead, k, v)
     db.commit()

@@ -58,11 +58,39 @@ class StageOut(BaseModel):
     is_lost: bool
 
 
+class StageCreate(BaseModel):
+    name: str
+    color: str = "#6366f1"
+    is_won: bool = False
+    is_lost: bool = False
+
+
+class StageUpdate(BaseModel):
+    name: str | None = None
+    color: str | None = None
+    is_won: bool | None = None
+    is_lost: bool | None = None
+
+
+class StageReorder(BaseModel):
+    order: list[int]  # stage ids in desired order
+
+
 class AssigneeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     name: str
+
+
+class ActivityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    action: str
+    detail: str | None
+    created_at: datetime
+    user: AssigneeOut | None = None
 
 
 # ---- Leads ----
