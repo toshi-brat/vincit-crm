@@ -93,6 +93,20 @@ class ActivityOut(BaseModel):
     user: AssigneeOut | None = None
 
 
+# ---- Comments ----
+class CommentCreate(BaseModel):
+    body: str
+
+
+class CommentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    body: str
+    created_at: datetime
+    user: AssigneeOut | None = None
+
+
 # ---- Leads ----
 class LeadBase(BaseModel):
     name: str

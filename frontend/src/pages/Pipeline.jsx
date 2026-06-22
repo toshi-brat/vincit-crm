@@ -3,6 +3,7 @@ import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import StageManager from "../components/StageManager";
+import LeadDrawer from "../components/LeadDrawer";
 
 export default function Pipeline() {
   const { user } = useAuth();
@@ -11,6 +12,7 @@ export default function Pipeline() {
   const [stages, setStages] = useState([]);
   const [leads, setLeads] = useState([]);
   const [manageOpen, setManageOpen] = useState(false);
+  const [openLeadId, setOpenLeadId] = useState(null);
 
   async function load() {
     const [s, l] = await Promise.all([api.get("/stages"), api.get("/leads")]);
@@ -111,7 +113,8 @@ export default function Pipeline() {
                           ref={p.innerRef}
                           {...p.draggableProps}
                           {...p.dragHandleProps}
-                          className={`bg-white rounded-lg shadow-sm border p-3 mb-2 ${
+                          onClick={() => setOpenLeadId(l.id)}
+                          className={`bg-white rounded-lg shadow-sm border p-3 mb-2 cursor-pointer ${
                             snap.isDragging ? "ring-2 ring-indigo-400" : ""
                           }`}
                         >
@@ -146,6 +149,14 @@ export default function Pipeline() {
           ))}
         </div>
       </DragDropContext>
+
+      {openLeadId && (
+        <LeadDrawer
+          leadId={openLeadId}
+          onClose={() => setOpenLeadId(null)}
+          onUpdated={load}
+        />
+      )}
     </div>
   );
 }

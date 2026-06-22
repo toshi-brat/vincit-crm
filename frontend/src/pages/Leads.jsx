@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import LeadDrawer from "../components/LeadDrawer";
 
 const emptyLead = {
   name: "",
@@ -27,6 +28,7 @@ export default function Leads() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyLead);
   const [error, setError] = useState("");
+  const [openLeadId, setOpenLeadId] = useState(null);
 
   const stageById = useMemo(
     () => Object.fromEntries(stages.map((s) => [s.id, s])),
@@ -224,8 +226,13 @@ export default function Leads() {
               const st = stageById[l.stage_id];
               return (
                 <tr key={l.id} className="border-t hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-800">
-                    {l.name}
+                  <td className="px-4 py-3 font-medium">
+                    <button
+                      onClick={() => setOpenLeadId(l.id)}
+                      className="text-indigo-700 hover:underline"
+                    >
+                      {l.name}
+                    </button>
                   </td>
                   <td className="px-4 py-3 text-gray-500">
                     <div>{l.email}</div>
@@ -289,6 +296,14 @@ export default function Leads() {
           </tbody>
         </table>
       </div>
+
+      {openLeadId && (
+        <LeadDrawer
+          leadId={openLeadId}
+          onClose={() => setOpenLeadId(null)}
+          onUpdated={loadLeads}
+        />
+      )}
     </div>
   );
 }
