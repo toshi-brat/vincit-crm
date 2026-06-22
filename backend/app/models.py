@@ -26,3 +26,41 @@ class User(Base):
     role: Mapped[Role] = mapped_column(Enum(Role), default=Role.member)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Stage(Base):
+    __tablename__ = "stages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    order: Mapped[int] = mapped_column(Integer, default=0)
+    color: Mapped[str] = mapped_column(String(20), default="#6366f1")
+    is_won: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_lost: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    leads: Mapped[list["Lead"]] = relationship(back_populates="stage")
+
+
+class Lead(Base):
+    __tablename__ = "leads"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(160))
+    email: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
+    company: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    stage_id: Mapped[int] = mapped_column(ForeignKey("stages.id"))
+    assigned_to: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    stage: Mapped["Stage"] = relationship(back_populates="leads")
+    assignee: Mapped["User | None"] = relationship()

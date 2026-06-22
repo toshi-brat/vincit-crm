@@ -44,3 +44,59 @@ class UserOut(BaseModel):
     role: Role
     active: bool
     created_at: datetime
+
+
+# ---- Stages ----
+class StageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    order: int
+    color: str
+    is_won: bool
+    is_lost: bool
+
+
+class AssigneeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+# ---- Leads ----
+class LeadBase(BaseModel):
+    name: str
+    email: str | None = None
+    phone: str | None = None
+    company: str | None = None
+    source: str | None = None
+    notes: str | None = None
+
+
+class LeadCreate(LeadBase):
+    stage_id: int | None = None
+    assigned_to: int | None = None
+
+
+class LeadUpdate(BaseModel):
+    name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    company: str | None = None
+    source: str | None = None
+    notes: str | None = None
+    stage_id: int | None = None
+    assigned_to: int | None = None
+
+
+class LeadOut(LeadBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    stage_id: int
+    assigned_to: int | None
+    assignee: AssigneeOut | None = None
+    created_at: datetime
+    updated_at: datetime
