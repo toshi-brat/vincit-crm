@@ -18,7 +18,12 @@ export default function Leads() {
   const [leads, setLeads] = useState([]);
   const [stages, setStages] = useState([]);
   const [members, setMembers] = useState([]);
-  const [filters, setFilters] = useState({ q: "", stage_id: "", source: "" });
+  const [filters, setFilters] = useState({
+    q: "",
+    stage_id: "",
+    source: "",
+    assigned_to: "",
+  });
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyLead);
   const [error, setError] = useState("");
@@ -33,6 +38,7 @@ export default function Leads() {
     if (filters.q) params.q = filters.q;
     if (filters.stage_id) params.stage_id = filters.stage_id;
     if (filters.source) params.source = filters.source;
+    if (filters.assigned_to) params.assigned_to = filters.assigned_to;
     const { data } = await api.get("/leads", { params });
     setLeads(data);
   }
@@ -67,6 +73,12 @@ export default function Leads() {
     if (!confirm("Delete this lead?")) return;
     await api.delete(`/leads/${id}`);
     await loadLeads();
+  }
+
+  async function reassign(lead, value) {
+    const assigned_to = value ? Number(value) : null;
+    const { data } = await api.patch(`/leads/${lead.id}`, { assigned_to });
+    setLeads((ls) => ls.map((l) => (l.id === lead.id ? data : l)));
   }
 
   return (
@@ -111,6 +123,22 @@ export default function Leads() {
           onChange={(e) => setFilters({ ...filters, source: e.target.value })}
           className="border rounded-md px-3 py-2 text-sm w-32"
         />
+        {isAdmin && (
+          <select
+            value={filters.assigned_to}
+            onChange={(e) =>
+              setFilters({ ...filters, assigned_to: e.target.value })
+            }
+            className="border rounded-md px-3 py-2 text-sm"
+          >
+            <option value="">All assignees</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* Add form */}
@@ -216,8 +244,23 @@ export default function Leads() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-gray-500">
-                    {l.assignee?.name || (
-                      <span className="text-gray-300">—</span>
+                    {isAdmin ? (
+                      <select
+                        value={l.assigned_to || ""}
+                        onChange={(e) => reassign(l, e.target.value)}
+                        className="border rounded-md px-2 py-1 text-xs bg-white"
+                      >
+                        <option value="">Unassigned</option>
+                        {members
+                          .filter((m) => m.active || m.id === l.assigned_to)
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name}
+                            </option>
+                          ))}
+                      </select>
+                    ) : (
+                      l.assignee?.name || <span className="text-gray-300">—</span>
                     )}
                   </td>
                   {isAdmin && (
