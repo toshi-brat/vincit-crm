@@ -14,12 +14,24 @@ dist/
 .env
 *.local
 
-# DB
+# DB (local SQLite — prod is Supabase)
 *.sqlite3
+*.db
 pgdata/
+
+# Deploy artifact (regenerated on each deploy)
+crm.tar.gz
+
+# Backups
+backups/
 
 # OS / editor
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+
+# Local-only (contain infra details / secrets — never publish)
+.claude/settings.local.json
+CONTEXT.md
+deploy.sh
