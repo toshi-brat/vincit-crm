@@ -4,7 +4,20 @@ from io import BytesIO
 import pandas as pd
 
 # Lead fields a column may map onto
-MAPPABLE_FIELDS = ["name", "email", "phone", "company", "source", "notes"]
+MAPPABLE_FIELDS = [
+    "name",
+    "email",
+    "phone",
+    "company",
+    "source",
+    "notes",
+    "location",
+    "neet_score",
+    "neet_exam_year",
+    "preferred_countries",
+    "alt_phone",
+    "budget",
+]
 
 
 def read_excel(content: bytes) -> pd.DataFrame:

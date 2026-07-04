@@ -1,9 +1,10 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import Role, User
+from .models import Role, User, Vertical
 from .security import decode_token
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
@@ -33,3 +34,24 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
             status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required"
         )
     return user
+
+
+def user_vertical_ids(db: Session, user: User) -> set[int]:
+    """Vertical ids a user may access. Admins see every vertical."""
+    if user.role == Role.admin:
+        return set(db.scalars(select(Vertical.id)).all())
+    return {v.id for v in user.verticals}
+
+
+def require_vertical(
+    vertical_id: int = Query(..., description="Active vertical (business line)"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> int:
+    """Validate the caller may act inside the requested vertical; returns its id."""
+    if vertical_id not in user_vertical_ids(db, user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No access to this vertical",
+        )
+    return vertical_id

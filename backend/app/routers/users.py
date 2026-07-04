@@ -4,16 +4,25 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import require_admin
-from ..models import User
+from ..models import User, Vertical
 from ..schemas import UserCreate, UserOut, UserUpdate
 from ..security import hash_password
 
 router = APIRouter(prefix="/users", tags=["users"], dependencies=[Depends(require_admin)])
 
 
+def _load_verticals(db: Session, ids: list[int]) -> list[Vertical]:
+    if not ids:
+        return []
+    return list(db.scalars(select(Vertical).where(Vertical.id.in_(ids))).all())
+
+
 @router.get("", response_model=list[UserOut])
-def list_users(db: Session = Depends(get_db)):
-    return db.scalars(select(User).order_by(User.created_at.desc())).all()
+def list_users(vertical_id: int | None = None, db: Session = Depends(get_db)):
+    stmt = select(User).order_by(User.created_at.desc())
+    if vertical_id is not None:
+        stmt = stmt.where(User.verticals.any(Vertical.id == vertical_id))
+    return db.scalars(stmt).all()
 
 
 @router.post("", response_model=UserOut, status_code=201)
@@ -25,6 +34,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)):
         email=payload.email,
         role=payload.role,
         password_hash=hash_password(payload.password),
+        verticals=_load_verticals(db, payload.vertical_ids),
     )
     db.add(user)
     db.commit()
@@ -43,6 +53,8 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
     if "email" in data and data["email"] != user.email:
         if db.scalar(select(User).where(User.email == data["email"])):
             raise HTTPException(status_code=409, detail="Email already exists")
+    if "vertical_ids" in data:
+        user.verticals = _load_verticals(db, data.pop("vertical_ids") or [])
     for k, v in data.items():
         setattr(user, k, v)
     db.commit()

@@ -18,26 +18,28 @@ services:
   api:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-crm}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-crm}
+      # Now points at Supabase (set in .env). The local `db` service below is
+      # kept only as a cold backup of the pre-migration data.
+      DATABASE_URL: ${DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET:-change-me}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
       ADMIN_NAME: ${ADMIN_NAME:-Admin}
-    depends_on:
-      db:
-        condition: service_healthy
     ports:
       - "8000:8000"
 
   web:
-    build: ./frontend
+    build: 
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     depends_on:
       - api
     ports:
-      - "5173:5173"
+      - "80:80"
 
 volumes:
   pgdata:

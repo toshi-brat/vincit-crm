@@ -2,8 +2,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import Role, Stage, User
+from .models import Role, Stage, User, Vertical
 from .security import hash_password
+
+DEFAULT_VERTICALS = [
+    {"name": "MBBS", "slug": "mbbs", "color": "#0ea5e9", "order": 0},
+    {"name": "Careers", "slug": "careers", "color": "#8b5cf6", "order": 1},
+]
 
 DEFAULT_STAGES = [
     {"name": "New", "order": 0, "color": "#6366f1"},
@@ -15,17 +20,30 @@ DEFAULT_STAGES = [
 ]
 
 
-def seed_stages(db: Session) -> None:
-    """Create the default pipeline on first run (admin can edit later)."""
-    if db.scalar(select(Stage).limit(1)):
+def seed_verticals(db: Session) -> None:
+    """Create default business lines on first run."""
+    if db.scalar(select(Vertical).limit(1)):
         return
-    for s in DEFAULT_STAGES:
-        db.add(Stage(**s))
+    for v in DEFAULT_VERTICALS:
+        db.add(Vertical(**v))
+    db.commit()
+
+
+def seed_stages(db: Session) -> None:
+    """Give every vertical its own default pipeline on first run."""
+    for vertical in db.scalars(select(Vertical)).all():
+        has_stages = db.scalar(
+            select(Stage).where(Stage.vertical_id == vertical.id).limit(1)
+        )
+        if has_stages:
+            continue
+        for s in DEFAULT_STAGES:
+            db.add(Stage(vertical_id=vertical.id, **s))
     db.commit()
 
 
 def seed_admin(db: Session) -> None:
-    """Create the admin account from env on first run (idempotent)."""
+    """Create the admin account from env on first run (idempotent). Admin gets all verticals."""
     existing = db.scalar(select(User).where(User.email == settings.admin_email))
     if existing:
         return
@@ -34,6 +52,7 @@ def seed_admin(db: Session) -> None:
         email=settings.admin_email,
         role=Role.admin,
         password_hash=hash_password(settings.admin_password),
+        verticals=list(db.scalars(select(Vertical)).all()),
     )
     db.add(admin)
     db.commit()

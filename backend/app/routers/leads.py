@@ -3,18 +3,22 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from ..db import get_db
-from ..deps import get_current_user, require_admin
-from ..models import ActivityLog, Lead, Role, Stage, User
+from ..deps import get_current_user, require_admin, require_vertical, user_vertical_ids
+from ..models import ActivityLog, Comment, Lead, Product, Role, Stage, User
 from ..schemas import ActivityOut, LeadCreate, LeadOut, LeadUpdate
 from ..services import activity
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
 
-def _default_stage_id(db: Session) -> int:
-    stage = db.scalar(select(Stage).order_by(Stage.order))
+def _default_stage_id(db: Session, vertical_id: int) -> int:
+    stage = db.scalar(
+        select(Stage).where(Stage.vertical_id == vertical_id).order_by(Stage.order)
+    )
     if not stage:
-        raise HTTPException(status_code=500, detail="No pipeline stages configured")
+        raise HTTPException(
+            status_code=400, detail="No pipeline stages configured for this vertical"
+        )
     return stage.id
 
 
@@ -31,14 +35,20 @@ def _visible_lead_or_404(db: Session, lead_id: int, user: User) -> Lead:
 def list_leads(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    vertical_id: int = Depends(require_vertical),
     stage_id: int | None = None,
     assigned_to: int | None = None,
+    product_id: int | None = None,
     source: str | None = None,
     q: str | None = Query(None, description="search name/email/phone/company"),
-    limit: int = Query(200, le=1000),
+    limit: int = Query(5000, le=10000),
     offset: int = 0,
 ):
-    stmt = select(Lead).options(joinedload(Lead.assignee))
+    stmt = (
+        select(Lead)
+        .options(joinedload(Lead.assignee), joinedload(Lead.product))
+        .where(Lead.vertical_id == vertical_id)
+    )
 
     # Members only ever see their own leads
     if user.role != Role.admin:
@@ -48,6 +58,8 @@ def list_leads(
 
     if stage_id is not None:
         stmt = stmt.where(Lead.stage_id == stage_id)
+    if product_id is not None:
+        stmt = stmt.where(Lead.product_id == product_id)
     if source:
         stmt = stmt.where(Lead.source == source)
     if q:
@@ -94,15 +106,26 @@ def lead_activity(
 def create_lead(
     payload: LeadCreate,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
+    user: User = Depends(get_current_user),
 ):
     data = payload.model_dump()
+    if data["vertical_id"] not in user_vertical_ids(db, user):
+        raise HTTPException(status_code=403, detail="No access to this vertical")
     if not data.get("stage_id"):
-        data["stage_id"] = _default_stage_id(db)
+        data["stage_id"] = _default_stage_id(db, data["vertical_id"])
+    if data.get("product_id"):
+        product = db.get(Product, data["product_id"])
+        if not product or product.vertical_id != data["vertical_id"]:
+            raise HTTPException(
+                status_code=400, detail="Product belongs to a different vertical"
+            )
+    # Members always own the leads they create; only admins may pick an assignee
+    if user.role != Role.admin:
+        data["assigned_to"] = user.id
     lead = Lead(**data)
     db.add(lead)
     db.flush()
-    activity.log(db, lead.id, admin.id, "created", "Lead created")
+    activity.log(db, lead.id, user.id, "created", "Lead created")
     db.commit()
     db.refresh(lead)
     return lead
@@ -135,6 +158,16 @@ def update_lead(
             db, lead.id, user.id, "assigned",
             f"Assigned to {new_user.name}" if new_user else "Unassigned",
         )
+    if "product_id" in data and data["product_id"] != lead.product_id:
+        new_product = db.get(Product, data["product_id"]) if data["product_id"] else None
+        if new_product and new_product.vertical_id != lead.vertical_id:
+            raise HTTPException(
+                status_code=400, detail="Product belongs to a different vertical"
+            )
+        activity.log(
+            db, lead.id, user.id, "product_set",
+            f"Interested in {new_product.name}" if new_product else "Product cleared",
+        )
 
     for k, v in data.items():
         setattr(lead, k, v)
@@ -152,5 +185,8 @@ def delete_lead(
     lead = db.get(Lead, lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
+    # Postgres enforces FKs (SQLite didn't): remove children before the lead
+    db.query(Comment).filter(Comment.lead_id == lead_id).delete()
+    db.query(ActivityLog).filter(ActivityLog.lead_id == lead_id).delete()
     db.delete(lead)
     db.commit()

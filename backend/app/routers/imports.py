@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import require_admin
+from ..deps import require_admin, user_vertical_ids
 from ..models import ImportBatch, Lead, Stage, User
 from ..schemas import ImportPreviewOut, ImportResultOut
 from ..services import excel
@@ -37,12 +37,15 @@ async def preview(
 async def commit(
     file: UploadFile = File(...),
     mapping: str = Form(..., description="JSON {lead_field: column_name}"),
+    vertical_id: int = Form(..., description="Target vertical (business line)"),
     source: str | None = Form(None),
     assigned_to: int | None = Form(None),
     db: Session = Depends(get_db),
     user: User = Depends(require_admin),
 ):
     _check_ext(file.filename)
+    if vertical_id not in user_vertical_ids(db, user):
+        raise HTTPException(status_code=403, detail="No access to this vertical")
     content = await file.read()
     try:
         mapping_dict = json.loads(mapping)
@@ -54,16 +57,31 @@ async def commit(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=f"Could not parse rows: {e}")
 
-    default_stage = db.scalar(select(Stage).order_by(Stage.order))
+    default_stage = db.scalar(
+        select(Stage).where(Stage.vertical_id == vertical_id).order_by(Stage.order)
+    )
     if not default_stage:
-        raise HTTPException(status_code=500, detail="No pipeline stages configured")
+        raise HTTPException(
+            status_code=400, detail="No pipeline stages configured for this vertical"
+        )
 
-    # Existing keys for dedupe
+    # Existing keys for dedupe — scoped to the target vertical so the same person
+    # can legitimately exist in both MBBS and Careers.
     existing_emails = {
-        e.lower() for (e,) in db.execute(select(Lead.email).where(Lead.email.isnot(None)))
+        e.lower()
+        for (e,) in db.execute(
+            select(Lead.email).where(
+                Lead.email.isnot(None), Lead.vertical_id == vertical_id
+            )
+        )
     }
     existing_phones = {
-        p for (p,) in db.execute(select(Lead.phone).where(Lead.phone.isnot(None)))
+        p
+        for (p,) in db.execute(
+            select(Lead.phone).where(
+                Lead.phone.isnot(None), Lead.vertical_id == vertical_id
+            )
+        )
     }
     seen_emails: set[str] = set()
     seen_phones: set[str] = set()
@@ -85,6 +103,14 @@ async def commit(
         if phone:
             seen_phones.add(phone)
 
+        def parse_int(val):
+            try:
+                if val:
+                    return int(float(val))
+            except (ValueError, TypeError):
+                pass
+            return None
+
         lead = Lead(
             name=row.get("name"),
             email=row.get("email"),
@@ -92,6 +118,13 @@ async def commit(
             company=row.get("company"),
             source=row.get("source") or source,
             notes=row.get("notes"),
+            location=row.get("location"),
+            neet_score=parse_int(row.get("neet_score")),
+            neet_exam_year=parse_int(row.get("neet_exam_year")),
+            preferred_countries=row.get("preferred_countries"),
+            alt_phone=row.get("alt_phone"),
+            budget=row.get("budget"),
+            vertical_id=vertical_id,
             stage_id=default_stage.id,
             assigned_to=assigned_to,
         )

@@ -16,6 +16,62 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
+# ---- Verticals ----
+class VerticalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    slug: str
+    color: str
+    order: int
+
+
+class VerticalCreate(BaseModel):
+    name: str
+    slug: str
+    color: str = "#6366f1"
+
+
+class VerticalUpdate(BaseModel):
+    name: str | None = None
+    color: str | None = None
+    order: int | None = None
+
+
+# ---- Products ----
+class ProductOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    vertical_id: int
+    name: str
+    country: str | None = None
+    price: str | None = None
+    details: str | None = None
+    active: bool
+
+
+class ProductListOut(ProductOut):
+    lead_count: int = 0
+
+
+class ProductCreate(BaseModel):
+    vertical_id: int
+    name: str
+    country: str | None = None
+    price: str | None = None
+    details: str | None = None
+
+
+class ProductUpdate(BaseModel):
+    name: str | None = None
+    country: str | None = None
+    price: str | None = None
+    details: str | None = None
+    active: bool | None = None
+
+
 # ---- Users ----
 class UserBase(BaseModel):
     name: str
@@ -25,6 +81,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str
+    vertical_ids: list[int] = []
 
 
 class UserUpdate(BaseModel):
@@ -33,6 +90,7 @@ class UserUpdate(BaseModel):
     role: Role | None = None
     active: bool | None = None
     password: str | None = None
+    vertical_ids: list[int] | None = None
 
 
 class UserOut(BaseModel):
@@ -44,6 +102,7 @@ class UserOut(BaseModel):
     role: Role
     active: bool
     created_at: datetime
+    verticals: list[VerticalOut] = []
 
 
 # ---- Stages ----
@@ -56,6 +115,7 @@ class StageOut(BaseModel):
     color: str
     is_won: bool
     is_lost: bool
+    vertical_id: int
 
 
 class StageCreate(BaseModel):
@@ -63,6 +123,7 @@ class StageCreate(BaseModel):
     color: str = "#6366f1"
     is_won: bool = False
     is_lost: bool = False
+    vertical_id: int
 
 
 class StageUpdate(BaseModel):
@@ -115,10 +176,18 @@ class LeadBase(BaseModel):
     company: str | None = None
     source: str | None = None
     notes: str | None = None
+    location: str | None = None
+    neet_score: int | None = None
+    neet_exam_year: int | None = None
+    preferred_countries: str | None = None
+    alt_phone: str | None = None
+    budget: str | None = None
 
 
 class LeadCreate(LeadBase):
+    vertical_id: int
     stage_id: int | None = None
+    product_id: int | None = None
     assigned_to: int | None = None
 
 
@@ -129,7 +198,14 @@ class LeadUpdate(BaseModel):
     company: str | None = None
     source: str | None = None
     notes: str | None = None
+    location: str | None = None
+    neet_score: int | None = None
+    neet_exam_year: int | None = None
+    preferred_countries: str | None = None
+    alt_phone: str | None = None
+    budget: str | None = None
     stage_id: int | None = None
+    product_id: int | None = None
     assigned_to: int | None = None
 
 
@@ -137,7 +213,10 @@ class LeadOut(LeadBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    vertical_id: int
     stage_id: int
+    product_id: int | None = None
+    product: ProductOut | None = None
     assigned_to: int | None
     assignee: AssigneeOut | None = None
     created_at: datetime

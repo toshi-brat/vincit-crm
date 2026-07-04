@@ -6,8 +6,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models  # noqa: F401  (register tables on Base)
 from .config import settings
 from .db import Base, SessionLocal, engine
-from .routers import auth, comments, imports, leads, stages, stats, users
-from .seed import seed_admin, seed_stages
+from .routers import (
+    auth,
+    comments,
+    imports,
+    leads,
+    products,
+    stages,
+    stats,
+    users,
+    verticals,
+)
+from .seed import seed_admin, seed_stages, seed_verticals
 
 
 @asynccontextmanager
@@ -16,6 +26,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
+        seed_verticals(db)
         seed_stages(db)
         seed_admin(db)
     finally:
@@ -34,8 +45,10 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(verticals.router)
 app.include_router(users.router)
 app.include_router(stages.router)
+app.include_router(products.router)
 app.include_router(leads.router)
 app.include_router(comments.router)
 app.include_router(imports.router)

@@ -1,7 +1,17 @@
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, Boolean
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -16,6 +26,31 @@ class Role(str, enum.Enum):
     member = "member"
 
 
+# Which verticals (business lines) a member may access. Admins implicitly see all.
+user_verticals = Table(
+    "user_verticals",
+    Base.metadata,
+    Column("user_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column(
+        "vertical_id",
+        ForeignKey("verticals.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+
+class Vertical(Base):
+    """A business line — e.g. MBBS, Careers. Segregates leads and pipelines."""
+
+    __tablename__ = "verticals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    slug: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    color: Mapped[str] = mapped_column(String(20), default="#6366f1")
+    order: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -27,6 +62,8 @@ class User(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+    verticals: Mapped[list["Vertical"]] = relationship(secondary=user_verticals)
+
 
 class Stage(Base):
     __tablename__ = "stages"
@@ -37,8 +74,26 @@ class Stage(Base):
     color: Mapped[str] = mapped_column(String(20), default="#6366f1")
     is_won: Mapped[bool] = mapped_column(Boolean, default=False)
     is_lost: Mapped[bool] = mapped_column(Boolean, default=False)
+    vertical_id: Mapped[int] = mapped_column(
+        ForeignKey("verticals.id"), index=True
+    )
 
     leads: Mapped[list["Lead"]] = relationship(back_populates="stage")
+
+
+class Product(Base):
+    """Offering inside a vertical — university (MBBS) or visa type (Careers)."""
+
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    vertical_id: Mapped[int] = mapped_column(ForeignKey("verticals.id"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    country: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    price: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Lead(Base):
@@ -52,7 +107,20 @@ class Lead(Base):
     source: Mapped[str | None] = mapped_column(String(80), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    location: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    neet_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    neet_exam_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    preferred_countries: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    alt_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    budget: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    vertical_id: Mapped[int] = mapped_column(
+        ForeignKey("verticals.id"), index=True
+    )
     stage_id: Mapped[int] = mapped_column(ForeignKey("stages.id"))
+    product_id: Mapped[int | None] = mapped_column(
+        ForeignKey("products.id"), nullable=True, index=True
+    )
     assigned_to: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True, index=True
     )
@@ -63,6 +131,7 @@ class Lead(Base):
     )
 
     stage: Mapped["Stage"] = relationship(back_populates="leads")
+    product: Mapped["Product | None"] = relationship()
     assignee: Mapped["User | None"] = relationship()
 
 
