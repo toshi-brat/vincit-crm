@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import api from "../api/client";
-
-const empty = { name: "", email: "", password: "", role: "member" };
+import { useVertical } from "../vertical/VerticalContext";
 
 export default function Team() {
+  const { verticals, currentId } = useVertical();
+  const empty = { name: "", email: "", password: "", role: "member", vertical_ids: [] };
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
@@ -18,13 +19,27 @@ export default function Team() {
     load();
   }, []);
 
+  // Default new members into the vertical you're currently viewing
+  useEffect(() => {
+    if (currentId) setForm((f) => ({ ...f, vertical_ids: [currentId] }));
+  }, [currentId]);
+
+  function toggleFormVertical(id) {
+    setForm((f) => ({
+      ...f,
+      vertical_ids: f.vertical_ids.includes(id)
+        ? f.vertical_ids.filter((x) => x !== id)
+        : [...f.vertical_ids, id],
+    }));
+  }
+
   async function addUser(e) {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
       await api.post("/users", form);
-      setForm(empty);
+      setForm({ ...empty, vertical_ids: currentId ? [currentId] : [] });
       await load();
     } catch (err) {
       setError(err?.response?.data?.detail || "Failed to add user");
@@ -34,22 +49,25 @@ export default function Team() {
   }
 
   async function toggleActive(u) {
-    if (u.active) {
-      await api.delete(`/users/${u.id}`);
-    } else {
-      await api.patch(`/users/${u.id}`, { active: true });
-    }
+    if (u.active) await api.delete(`/users/${u.id}`);
+    else await api.patch(`/users/${u.id}`, { active: true });
+    await load();
+  }
+
+  async function toggleUserVertical(u, vid) {
+    const has = u.verticals.some((v) => v.id === vid);
+    const next = has
+      ? u.verticals.filter((v) => v.id !== vid).map((v) => v.id)
+      : [...u.verticals.map((v) => v.id), vid];
+    await api.patch(`/users/${u.id}`, { vertical_ids: next });
     await load();
   }
 
   return (
     <div className="grid md:grid-cols-3 gap-6">
       {/* Add member */}
-      <form
-        onSubmit={addUser}
-        className="bg-white rounded-xl shadow p-5 h-fit"
-      >
-        <h2 className="font-semibold text-gray-800 mb-3">Add team member</h2>
+      <form onSubmit={addUser} className="card p-5 h-fit">
+        <h2 className="font-semibold text-slate-800 mb-3">Add team member</h2>
         {error && (
           <div className="mb-3 text-sm text-red-600 bg-red-50 rounded p-2">
             {error}
@@ -60,7 +78,7 @@ export default function Team() {
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           required
-          className="w-full border rounded-md px-3 py-2 mb-3 text-sm"
+          className="w-full border rounded-lg px-3 py-2 mb-3 text-sm"
         />
         <input
           type="email"
@@ -68,7 +86,7 @@ export default function Team() {
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
           required
-          className="w-full border rounded-md px-3 py-2 mb-3 text-sm"
+          className="w-full border rounded-lg px-3 py-2 mb-3 text-sm"
         />
         <input
           type="password"
@@ -76,55 +94,108 @@ export default function Team() {
           value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           required
-          className="w-full border rounded-md px-3 py-2 mb-3 text-sm"
+          className="w-full border rounded-lg px-3 py-2 mb-3 text-sm"
         />
         <select
           value={form.role}
           onChange={(e) => setForm({ ...form, role: e.target.value })}
-          className="w-full border rounded-md px-3 py-2 mb-4 text-sm"
+          className="w-full border rounded-lg px-3 py-2 mb-4 text-sm"
         >
           <option value="member">Member</option>
           <option value="admin">Admin</option>
         </select>
-        <button
-          disabled={busy}
-          className="w-full bg-indigo-600 text-white rounded-md py-2 text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
-        >
+
+        <div className="mb-4">
+          <div className="text-xs font-medium text-slate-500 mb-2">
+            Verticals
+          </div>
+          {form.role === "admin" ? (
+            <p className="text-xs text-slate-400">
+              Admins can access every vertical.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {verticals.map((v) => (
+                <label
+                  key={v.id}
+                  className="flex items-center gap-2 text-sm text-slate-600"
+                >
+                  <input
+                    type="checkbox"
+                    checked={form.vertical_ids.includes(v.id)}
+                    onChange={() => toggleFormVertical(v.id)}
+                  />
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: v.color }}
+                  />
+                  {v.name}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button disabled={busy} className="btn-primary w-full">
           {busy ? "Adding…" : "Add member"}
         </button>
       </form>
 
       {/* List */}
-      <div className="md:col-span-2 bg-white rounded-xl shadow overflow-hidden">
+      <div className="md:col-span-2 card overflow-hidden">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-500 text-left">
+          <thead className="bg-slate-50 text-slate-500 text-left">
             <tr>
               <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Role</th>
+              <th className="px-4 py-3">Verticals</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u.id} className="border-t">
-                <td className="px-4 py-3">{u.name}</td>
-                <td className="px-4 py-3 text-gray-500">{u.email}</td>
-                <td className="px-4 py-3">{u.role}</td>
+              <tr key={u.id} className="border-t border-slate-100 align-top">
                 <td className="px-4 py-3">
-                  <span
-                    className={
-                      u.active ? "text-green-600" : "text-gray-400"
-                    }
-                  >
+                  <div className="font-medium text-slate-800">{u.name}</div>
+                  <div className="text-xs text-slate-400">{u.email}</div>
+                </td>
+                <td className="px-4 py-3 capitalize">{u.role}</td>
+                <td className="px-4 py-3">
+                  {u.role === "admin" ? (
+                    <span className="text-xs text-slate-400">All</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {verticals.map((v) => {
+                        const on = u.verticals.some((x) => x.id === v.id);
+                        return (
+                          <button
+                            key={v.id}
+                            onClick={() => toggleUserVertical(u, v.id)}
+                            className={`text-xs px-2 py-0.5 rounded-full border transition ${
+                              on
+                                ? "text-white border-transparent"
+                                : "text-slate-400 border-slate-200 hover:border-slate-300"
+                            }`}
+                            style={on ? { backgroundColor: v.color } : {}}
+                            title={on ? `Remove ${v.name}` : `Add ${v.name}`}
+                          >
+                            {v.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  <span className={u.active ? "text-green-600" : "text-slate-400"}>
                     {u.active ? "active" : "disabled"}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right">
                   <button
                     onClick={() => toggleActive(u)}
-                    className="text-xs text-gray-500 hover:text-indigo-600"
+                    className="text-xs text-slate-500 hover:text-indigo-600"
                   >
                     {u.active ? "Disable" : "Enable"}
                   </button>

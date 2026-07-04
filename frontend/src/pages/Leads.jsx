@@ -1,19 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { useVertical } from "../vertical/VerticalContext";
 import LeadDrawer from "../components/LeadDrawer";
 
 const emptyLead = {
   name: "",
   email: "",
   phone: "",
+  alt_phone: "",
   company: "",
   source: "",
+  location: "",
+  neet_score: "",
+  neet_exam_year: "",
+  preferred_countries: "",
+  budget: "",
   assigned_to: "",
 };
 
 export default function Leads() {
   const { user } = useAuth();
+  const { currentId } = useVertical();
   const isAdmin = user?.role === "admin";
 
   const [leads, setLeads] = useState([]);
@@ -29,6 +37,7 @@ export default function Leads() {
   const [form, setForm] = useState(emptyLead);
   const [error, setError] = useState("");
   const [openLeadId, setOpenLeadId] = useState(null);
+  const [selectedLeads, setSelectedLeads] = useState([]);
 
   const stageById = useMemo(
     () => Object.fromEntries(stages.map((s) => [s.id, s])),
@@ -36,6 +45,7 @@ export default function Leads() {
   );
 
   async function loadLeads() {
+    if (!currentId) return;
     const params = {};
     if (filters.q) params.q = filters.q;
     if (filters.stage_id) params.stage_id = filters.stage_id;
@@ -45,23 +55,34 @@ export default function Leads() {
     setLeads(data);
   }
 
+  // Stages + members belong to the active vertical; reload when it changes
   useEffect(() => {
+    if (!currentId) return;
     api.get("/stages").then((r) => setStages(r.data));
-    if (isAdmin) api.get("/users").then((r) => setMembers(r.data));
-  }, [isAdmin]);
+    if (isAdmin) {
+      api
+        .get("/users", { params: { vertical_id: currentId } })
+        .then((r) => setMembers(r.data));
+    }
+    setSelectedLeads([]);
+  }, [isAdmin, currentId]);
 
   useEffect(() => {
     loadLeads();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters]);
+  }, [filters, currentId]);
 
   async function addLead(e) {
     e.preventDefault();
     setError("");
     try {
-      const payload = { ...form };
+      const payload = { ...form, vertical_id: currentId };
       if (!payload.assigned_to) delete payload.assigned_to;
       else payload.assigned_to = Number(payload.assigned_to);
+      if (payload.neet_score === "") delete payload.neet_score;
+      else payload.neet_score = Number(payload.neet_score);
+      if (payload.neet_exam_year === "") delete payload.neet_exam_year;
+      else payload.neet_exam_year = Number(payload.neet_exam_year);
       await api.post("/leads", payload);
       setForm(emptyLead);
       setShowForm(false);
@@ -83,20 +104,41 @@ export default function Leads() {
     setLeads((ls) => ls.map((l) => (l.id === lead.id ? data : l)));
   }
 
+  function toggleSelectAll(e) {
+    if (e.target.checked) setSelectedLeads(leads.map(l => l.id));
+    else setSelectedLeads([]);
+  }
+
+  function toggleSelectLead(id) {
+    setSelectedLeads(prev => 
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  }
+
+  async function bulkAssign(value) {
+    if (selectedLeads.length === 0) return;
+    const assigned_to = value ? Number(value) : null;
+    try {
+      await Promise.all(selectedLeads.map(id => api.patch(`/leads/${id}`, { assigned_to })));
+      setSelectedLeads([]);
+      await loadLeads();
+    } catch (err) {
+      alert("Failed to bulk assign some leads.");
+    }
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-xl font-bold text-gray-800">
           Leads <span className="text-gray-400 text-sm">({leads.length})</span>
         </h1>
-        {isAdmin && (
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="bg-indigo-600 text-white rounded-md px-3 py-2 text-sm font-medium hover:bg-indigo-700"
-          >
-            {showForm ? "Close" : "+ Add lead"}
-          </button>
-        )}
+        <button
+          onClick={() => setShowForm((v) => !v)}
+          className="bg-indigo-600 text-white rounded-lg px-3 py-2 text-sm font-medium hover:bg-indigo-700 shadow-sm"
+        >
+          {showForm ? "Close" : "+ Add lead"}
+        </button>
       </div>
 
       {/* Filters */}
@@ -143,8 +185,30 @@ export default function Leads() {
         )}
       </div>
 
-      {/* Add form */}
-      {showForm && isAdmin && (
+      {/* Bulk Actions Banner */}
+      {selectedLeads.length > 0 && isAdmin && (
+        <div className="bg-indigo-50 border border-indigo-100 text-indigo-800 rounded-xl p-3 mb-4 flex items-center gap-4 text-sm">
+          <span className="font-medium">{selectedLeads.length} leads selected</span>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500">Assign to:</span>
+            <select
+              onChange={(e) => bulkAssign(e.target.value)}
+              className="border border-indigo-200 rounded-md px-2 py-1 bg-white"
+              value=""
+            >
+              <option value="" disabled>Select member...</option>
+              <option value="">Unassigned</option>
+              {members.filter(m => m.active).map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </div>
+          <button onClick={() => setSelectedLeads([])} className="ml-auto text-indigo-500 hover:text-indigo-700">Cancel</button>
+        </div>
+      )}
+
+      {/* Add form (members' leads are auto-assigned to themselves) */}
+      {showForm && (
         <form
           onSubmit={addLead}
           className="bg-white rounded-xl shadow p-4 mb-4 grid sm:grid-cols-3 gap-3"
@@ -185,20 +249,64 @@ export default function Leads() {
             onChange={(e) => setForm({ ...form, source: e.target.value })}
             className="border rounded-md px-3 py-2 text-sm"
           />
-          <select
-            value={form.assigned_to}
-            onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
+          <input
+            placeholder="Alternative Phone"
+            value={form.alt_phone}
+            onChange={(e) => setForm({ ...form, alt_phone: e.target.value })}
             className="border rounded-md px-3 py-2 text-sm"
-          >
-            <option value="">Unassigned</option>
-            {members
-              .filter((m) => m.active)
-              .map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </select>
+          />
+          <input
+            placeholder="Location"
+            value={form.location}
+            onChange={(e) => setForm({ ...form, location: e.target.value })}
+            className="border rounded-md px-3 py-2 text-sm"
+          />
+          <input
+            type="number"
+            placeholder="NEET Score"
+            value={form.neet_score}
+            onChange={(e) => setForm({ ...form, neet_score: e.target.value })}
+            className="border rounded-md px-3 py-2 text-sm"
+          />
+          <input
+            type="number"
+            placeholder="NEET Exam Year"
+            value={form.neet_exam_year}
+            onChange={(e) => setForm({ ...form, neet_exam_year: e.target.value })}
+            className="border rounded-md px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Preferred Countries"
+            value={form.preferred_countries}
+            onChange={(e) => setForm({ ...form, preferred_countries: e.target.value })}
+            className="border rounded-md px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Budget"
+            value={form.budget}
+            onChange={(e) => setForm({ ...form, budget: e.target.value })}
+            className="border rounded-md px-3 py-2 text-sm"
+          />
+          {isAdmin ? (
+            <select
+              value={form.assigned_to}
+              onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
+              className="border rounded-md px-3 py-2 text-sm"
+            >
+              <option value="">Unassigned</option>
+              {members
+                .filter((m) => m.active)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          ) : (
+            <div className="text-xs text-gray-400 self-center">
+              Will be assigned to you
+            </div>
+          )}
           <div className="sm:col-span-3">
             <button className="bg-indigo-600 text-white rounded-md px-4 py-2 text-sm font-medium hover:bg-indigo-700">
               Save lead
@@ -212,6 +320,11 @@ export default function Leads() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-gray-500 text-left">
             <tr>
+              {isAdmin && (
+                <th className="px-4 py-3 w-10">
+                  <input type="checkbox" checked={leads.length > 0 && selectedLeads.length === leads.length} onChange={toggleSelectAll} className="rounded text-indigo-600 focus:ring-indigo-500" />
+                </th>
+              )}
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Contact</th>
               <th className="px-4 py-3">Company</th>
@@ -225,7 +338,17 @@ export default function Leads() {
             {leads.map((l) => {
               const st = stageById[l.stage_id];
               return (
-                <tr key={l.id} className="border-t hover:bg-gray-50">
+                <tr key={l.id} className={`border-t hover:bg-gray-50 ${selectedLeads.includes(l.id) ? 'bg-indigo-50/30' : ''}`}>
+                  {isAdmin && (
+                    <td className="px-4 py-3">
+                      <input 
+                        type="checkbox" 
+                        checked={selectedLeads.includes(l.id)} 
+                        onChange={() => toggleSelectLead(l.id)}
+                        className="rounded text-indigo-600 focus:ring-indigo-500"
+                      />
+                    </td>
+                  )}
                   <td className="px-4 py-3 font-medium">
                     <button
                       onClick={() => setOpenLeadId(l.id)}
@@ -286,7 +409,7 @@ export default function Leads() {
             {leads.length === 0 && (
               <tr>
                 <td
-                  colSpan={isAdmin ? 7 : 6}
+                  colSpan={isAdmin ? 8 : 6}
                   className="px-4 py-10 text-center text-gray-400"
                 >
                   No leads yet. {isAdmin && "Add one or import from Excel."}

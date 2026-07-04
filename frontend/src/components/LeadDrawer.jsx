@@ -10,21 +10,27 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
   const [lead, setLead] = useState(null);
   const [comments, setComments] = useState([]);
   const [activity, setActivity] = useState([]);
+  const [products, setProducts] = useState([]);
   const [notes, setNotes] = useState("");
   const [newComment, setNewComment] = useState("");
   const [tab, setTab] = useState("comments");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState({});
 
   async function loadAll() {
-    const [l, c, a] = await Promise.all([
+    const [l, c, a, p] = await Promise.all([
       api.get(`/leads/${leadId}`),
       api.get(`/leads/${leadId}/comments`),
       api.get(`/leads/${leadId}/activity`),
+      api.get("/products").catch(() => ({ data: [] })),
     ]);
     setLead(l.data);
     setNotes(l.data.notes || "");
+    setEditForm(l.data);
     setComments(c.data);
     setActivity(a.data);
+    setProducts(p.data);
   }
 
   useEffect(() => {
@@ -39,6 +45,28 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
       onUpdated?.();
     } finally {
       setSavingNotes(false);
+    }
+  }
+
+  async function saveDetails() {
+    try {
+      const payload = { ...editForm };
+      if (payload.neet_score === "") payload.neet_score = null;
+      else if (payload.neet_score != null) payload.neet_score = Number(payload.neet_score);
+      if (payload.neet_exam_year === "") payload.neet_exam_year = null;
+      else if (payload.neet_exam_year != null) payload.neet_exam_year = Number(payload.neet_exam_year);
+      
+      if (payload.product_id === "" || payload.product_id === undefined)
+        payload.product_id = null;
+      else if (payload.product_id != null)
+        payload.product_id = Number(payload.product_id);
+
+      const { data } = await api.patch(`/leads/${leadId}`, payload);
+      setLead(data);
+      setIsEditing(false);
+      onUpdated?.();
+    } catch (err) {
+      alert("Failed to update lead details");
     }
   }
 
@@ -69,11 +97,19 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
           <>
             <div className="p-5 border-b">
               <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-gray-800">
-                    {lead.name}
-                  </h2>
-                  {lead.company && (
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-bold text-gray-800">
+                      {lead.name}
+                    </h2>
+                    <button
+                      onClick={() => setIsEditing(!isEditing)}
+                      className="text-xs text-indigo-600 hover:underline ml-2"
+                    >
+                      {isEditing ? "Cancel" : "Edit"}
+                    </button>
+                  </div>
+                  {!isEditing && lead.company && (
                     <p className="text-sm text-gray-500">{lead.company}</p>
                   )}
                 </div>
@@ -84,12 +120,94 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
                   ×
                 </button>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                <Detail label="Email" value={lead.email} />
-                <Detail label="Phone" value={lead.phone} />
-                <Detail label="Source" value={lead.source} />
-                <Detail label="Assignee" value={lead.assignee?.name} />
-              </div>
+
+              {isEditing ? (
+                <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <div className="col-span-2">
+                    <label className="block text-xs text-gray-500">Name</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.name || ""} onChange={e => setEditForm({...editForm, name: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Email</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.email || ""} onChange={e => setEditForm({...editForm, email: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Phone</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.phone || ""} onChange={e => setEditForm({...editForm, phone: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Alt Phone</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.alt_phone || ""} onChange={e => setEditForm({...editForm, alt_phone: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Company</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.company || ""} onChange={e => setEditForm({...editForm, company: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Location</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.location || ""} onChange={e => setEditForm({...editForm, location: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">NEET Score</label>
+                    <input type="number" className="w-full border rounded px-2 py-1" value={editForm.neet_score || ""} onChange={e => setEditForm({...editForm, neet_score: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">NEET Year</label>
+                    <input type="number" className="w-full border rounded px-2 py-1" value={editForm.neet_exam_year || ""} onChange={e => setEditForm({...editForm, neet_exam_year: e.target.value})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Budget</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.budget || ""} onChange={e => setEditForm({...editForm, budget: e.target.value})} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs text-gray-500">Preferred Countries</label>
+                    <input className="w-full border rounded px-2 py-1" value={editForm.preferred_countries || ""} onChange={e => setEditForm({...editForm, preferred_countries: e.target.value})} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs text-gray-500">Product (interest)</label>
+                    <select
+                      className="w-full border rounded px-2 py-1"
+                      value={editForm.product_id ?? ""}
+                      onChange={e => setEditForm({...editForm, product_id: e.target.value})}
+                    >
+                      <option value="">— none —</option>
+                      {products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}{p.country ? ` · ${p.country}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2 flex justify-end">
+                    <button onClick={saveDetails} className="bg-indigo-600 text-white rounded-md px-4 py-1.5 text-xs font-medium hover:bg-indigo-700">Save Details</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <Detail label="Email" value={lead.email} />
+                  <Detail label="Phone" value={lead.phone} />
+                  <Detail label="Alt Phone" value={lead.alt_phone} />
+                  <Detail label="Location" value={lead.location} />
+                  <Detail label="NEET Score" value={lead.neet_score} />
+                  <Detail label="NEET Year" value={lead.neet_exam_year} />
+                  <Detail label="Budget" value={lead.budget} />
+                  <Detail label="Pref. Countries" value={lead.preferred_countries} />
+                  <Detail label="Source" value={lead.source} />
+                  <Detail label="Assignee" value={lead.assignee?.name} />
+                  <div className="col-span-2">
+                    <div className="text-xs text-gray-400">Product</div>
+                    {lead.product ? (
+                      <span className="inline-flex items-center gap-1.5 mt-0.5 text-xs bg-gradient-to-r from-[#E9C767]/20 to-[#C9A227]/20 text-[#8a6d14] border border-[#C9A227]/30 rounded-full px-2.5 py-1 font-medium">
+                        {lead.product.name}
+                        {lead.product.country && <span className="opacity-70">· {lead.product.country}</span>}
+                        {lead.product.price && <span className="opacity-70">· {lead.product.price}</span>}
+                      </span>
+                    ) : (
+                      <div className="text-gray-400 text-sm">— not set —</div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Notes */}

@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
 import api from "../api/client";
+import { useVertical } from "../vertical/VerticalContext";
 
 const FIELDS = [
   { key: "name", label: "Name", required: true },
   { key: "email", label: "Email" },
   { key: "phone", label: "Phone" },
+  { key: "alt_phone", label: "Alternative Number" },
   { key: "company", label: "Company" },
   { key: "source", label: "Source" },
+  { key: "location", label: "Location" },
+  { key: "neet_score", label: "NEET Score" },
+  { key: "neet_exam_year", label: "NEET Exam Year" },
+  { key: "preferred_countries", label: "Preferred Countries" },
+  { key: "budget", label: "Budget" },
   { key: "notes", label: "Notes" },
 ];
 
@@ -16,12 +23,18 @@ function guess(columns, field) {
     name: ["name", "full name", "lead", "contact"],
     email: ["email", "e-mail", "mail"],
     phone: ["phone", "mobile", "number", "contact no", "whatsapp"],
+    alt_phone: ["alt", "alternative", "second phone"],
     company: ["company", "org", "organisation", "organization", "business"],
     source: ["source", "channel", "campaign", "platform"],
+    location: ["location", "city", "address", "state", "region", "country"],
+    neet_score: ["neet score", "score", "marks", "neet"],
+    neet_exam_year: ["neet year", "exam year", "year", "batch"],
+    preferred_countries: ["preferred", "country", "countries", "destinations"],
+    budget: ["budget", "finance", "cost", "fee"],
     notes: ["note", "notes", "comment", "message", "remark"],
   };
   const lc = columns.map((c) => c.toLowerCase());
-  for (const h of hints[field]) {
+  for (const h of hints[field] || []) {
     const i = lc.findIndex((c) => c.includes(h));
     if (i !== -1) return columns[i];
   }
@@ -29,6 +42,7 @@ function guess(columns, field) {
 }
 
 export default function Import() {
+  const { currentId, current } = useVertical();
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [mapping, setMapping] = useState({});
@@ -40,8 +54,12 @@ export default function Import() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get("/users").then((r) => setMembers(r.data));
-  }, []);
+    if (!currentId) return;
+    setAssignedTo("");
+    api
+      .get("/users", { params: { vertical_id: currentId } })
+      .then((r) => setMembers(r.data));
+  }, [currentId]);
 
   async function doPreview(e) {
     e.preventDefault();
@@ -78,6 +96,7 @@ export default function Import() {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("mapping", JSON.stringify(clean));
+      fd.append("vertical_id", currentId);
       if (source) fd.append("source", source);
       if (assignedTo) fd.append("assigned_to", assignedTo);
       const { data } = await api.post("/import/commit", fd);
@@ -101,10 +120,21 @@ export default function Import() {
   return (
     <div className="max-w-3xl">
       <h1 className="text-xl font-bold text-gray-800 mb-1">Import Leads</h1>
-      <p className="text-gray-500 text-sm mb-5">
+      <p className="text-gray-500 text-sm mb-4">
         Upload an Excel file (.xlsx), map the columns, and import. Duplicates by
         email or phone are skipped automatically.
       </p>
+
+      {current && (
+        <div className="mb-5 flex items-center gap-2 text-sm bg-indigo-50 border border-indigo-100 text-indigo-800 rounded-lg px-3 py-2">
+          <span
+            className="w-2.5 h-2.5 rounded-full"
+            style={{ backgroundColor: current.color }}
+          />
+          Importing into <b>{current.name}</b>. Switch vertical in the sidebar to
+          change this.
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 text-sm text-red-600 bg-red-50 rounded p-3">

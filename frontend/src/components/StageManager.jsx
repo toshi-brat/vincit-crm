@@ -1,7 +1,9 @@
 import { useState } from "react";
 import api from "../api/client";
+import { useVertical } from "../vertical/VerticalContext";
 
 export default function StageManager({ stages, onChange }) {
+  const { currentId } = useVertical();
   const [name, setName] = useState("");
   const [color, setColor] = useState("#6366f1");
   const [error, setError] = useState("");
@@ -10,7 +12,11 @@ export default function StageManager({ stages, onChange }) {
     e.preventDefault();
     setError("");
     if (!name.trim()) return;
-    await api.post("/stages", { name: name.trim(), color });
+    await api.post("/stages", {
+      name: name.trim(),
+      color,
+      vertical_id: currentId,
+    });
     setName("");
     await onChange();
   }
