@@ -5,7 +5,7 @@ const api = axios.create({
 });
 
 // Endpoints that are scoped to the active vertical (business line).
-const VERTICAL_SCOPED = ["/leads", "/stages", "/stats", "/products"];
+const VERTICAL_SCOPED = ["/leads", "/stages", "/stats", "/products", "/daywork"];
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");

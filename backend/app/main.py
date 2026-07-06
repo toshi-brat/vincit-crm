@@ -9,15 +9,22 @@ from .db import Base, SessionLocal, engine
 from .routers import (
     auth,
     comments,
+    daywork,
     imports,
+    invoices,
     leads,
+    modules,
+    notifications,
     products,
+    reports,
+    resumes,
+    search,
     stages,
     stats,
     users,
     verticals,
 )
-from .seed import seed_admin, seed_stages, seed_verticals
+from .seed import seed_admin, seed_modules, seed_stages, seed_verticals
 
 
 @asynccontextmanager
@@ -26,6 +33,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
+        seed_modules(db)
         seed_verticals(db)
         seed_stages(db)
         seed_admin(db)
@@ -45,6 +53,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(modules.router)
 app.include_router(verticals.router)
 app.include_router(users.router)
 app.include_router(stages.router)
@@ -53,6 +62,12 @@ app.include_router(leads.router)
 app.include_router(comments.router)
 app.include_router(imports.router)
 app.include_router(stats.router)
+app.include_router(daywork.router)
+app.include_router(search.router)
+app.include_router(notifications.router)
+app.include_router(reports.router)
+app.include_router(invoices.router)
+app.include_router(resumes.router)
 
 
 @app.get("/")

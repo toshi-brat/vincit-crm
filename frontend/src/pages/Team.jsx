@@ -4,8 +4,16 @@ import { useVertical } from "../vertical/VerticalContext";
 
 export default function Team() {
   const { verticals, currentId } = useVertical();
-  const empty = { name: "", email: "", password: "", role: "member", vertical_ids: [] };
+  const empty = {
+    name: "",
+    email: "",
+    password: "",
+    role: "member",
+    vertical_ids: [],
+    module_ids: [],
+  };
   const [users, setUsers] = useState([]);
+  const [modules, setModules] = useState([]);
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -17,6 +25,8 @@ export default function Team() {
 
   useEffect(() => {
     load();
+    // Modules are admin-visible always; fetched once for this admin-only page
+    api.get("/modules").then((r) => setModules(r.data));
   }, []);
 
   // Default new members into the vertical you're currently viewing
@@ -30,6 +40,15 @@ export default function Team() {
       vertical_ids: f.vertical_ids.includes(id)
         ? f.vertical_ids.filter((x) => x !== id)
         : [...f.vertical_ids, id],
+    }));
+  }
+
+  function toggleFormModule(id) {
+    setForm((f) => ({
+      ...f,
+      module_ids: f.module_ids.includes(id)
+        ? f.module_ids.filter((x) => x !== id)
+        : [...f.module_ids, id],
     }));
   }
 
@@ -60,6 +79,15 @@ export default function Team() {
       ? u.verticals.filter((v) => v.id !== vid).map((v) => v.id)
       : [...u.verticals.map((v) => v.id), vid];
     await api.patch(`/users/${u.id}`, { vertical_ids: next });
+    await load();
+  }
+
+  async function toggleUserModule(u, mid) {
+    const has = u.modules.some((m) => m.id === mid);
+    const next = has
+      ? u.modules.filter((m) => m.id !== mid).map((m) => m.id)
+      : [...u.modules.map((m) => m.id), mid];
+    await api.patch(`/users/${u.id}`, { module_ids: next });
     await load();
   }
 
@@ -136,6 +164,33 @@ export default function Team() {
           )}
         </div>
 
+        <div className="mb-4">
+          <div className="text-xs font-medium text-slate-500 mb-2">
+            Modules (features)
+          </div>
+          {form.role === "admin" ? (
+            <p className="text-xs text-slate-400">
+              Admins can open every module.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {modules.map((m) => (
+                <label
+                  key={m.id}
+                  className="flex items-center gap-2 text-sm text-slate-600"
+                >
+                  <input
+                    type="checkbox"
+                    checked={form.module_ids.includes(m.id)}
+                    onChange={() => toggleFormModule(m.id)}
+                  />
+                  {m.name}
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+
         <button disabled={busy} className="btn-primary w-full">
           {busy ? "Adding…" : "Add member"}
         </button>
@@ -149,6 +204,7 @@ export default function Team() {
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">Verticals</th>
+              <th className="px-4 py-3">Modules</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3"></th>
             </tr>
@@ -181,6 +237,31 @@ export default function Team() {
                             title={on ? `Remove ${v.name}` : `Add ${v.name}`}
                           >
                             {v.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  {u.role === "admin" ? (
+                    <span className="text-xs text-slate-400">All</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {modules.map((m) => {
+                        const on = u.modules.some((x) => x.id === m.id);
+                        return (
+                          <button
+                            key={m.id}
+                            onClick={() => toggleUserModule(u, m.id)}
+                            className={`text-xs px-2 py-0.5 rounded-full border transition ${
+                              on
+                                ? "bg-slate-800 text-white border-transparent"
+                                : "text-slate-400 border-slate-200 hover:border-slate-300"
+                            }`}
+                            title={on ? `Remove ${m.name}` : `Enable ${m.name}`}
+                          >
+                            {m.name}
                           </button>
                         );
                       })}

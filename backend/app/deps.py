@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import Role, User, Vertical
+from .models import Module, Role, User, Vertical
 from .security import decode_token
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
@@ -55,3 +55,26 @@ def require_vertical(
             detail="No access to this vertical",
         )
     return vertical_id
+
+
+def user_module_slugs(db: Session, user: User) -> set[str]:
+    """Module slugs a user may open. Admins implicitly get every module."""
+    if user.role == Role.admin:
+        return {m.slug for m in db.scalars(select(Module)).all()}
+    return {m.slug for m in user.modules}
+
+
+def require_module(slug: str):
+    """Dependency factory: gate an entire router behind module access."""
+
+    def _dep(
+        db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    ) -> User:
+        if slug not in user_module_slugs(db, user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"No access to the {slug} module",
+            )
+        return user
+
+    return _dep

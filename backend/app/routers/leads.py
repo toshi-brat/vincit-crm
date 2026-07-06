@@ -4,9 +4,20 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..db import get_db
 from ..deps import get_current_user, require_admin, require_vertical, user_vertical_ids
-from ..models import ActivityLog, Comment, Lead, Product, Role, Stage, User
+from ..models import (
+    ActivityLog,
+    Comment,
+    GeneratedReport,
+    Lead,
+    Notification,
+    Product,
+    Role,
+    Stage,
+    User,
+)
 from ..schemas import ActivityOut, LeadCreate, LeadOut, LeadUpdate
 from ..services import activity
+from ..services.notifications import notify
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -126,6 +137,12 @@ def create_lead(
     db.add(lead)
     db.flush()
     activity.log(db, lead.id, user.id, "created", "Lead created")
+    if data.get("assigned_to") and data["assigned_to"] != user.id:
+        notify(
+            db, data["assigned_to"], "lead_assigned",
+            f"New lead assigned: {lead.name}",
+            lead_id=lead.id,
+        )
     db.commit()
     db.refresh(lead)
     return lead
@@ -152,12 +169,25 @@ def update_lead(
             db, lead.id, user.id, "stage_changed",
             f"{old.name if old else '?'} → {new.name if new else '?'}",
         )
+        # Someone else moved a lead you own — worth knowing
+        if lead.assigned_to and lead.assigned_to != user.id:
+            notify(
+                db, lead.assigned_to, "stage_changed",
+                f"{lead.name} moved to {new.name if new else '?'}",
+                lead_id=lead.id,
+            )
     if "assigned_to" in data and data["assigned_to"] != lead.assigned_to:
         new_user = db.get(User, data["assigned_to"]) if data["assigned_to"] else None
         activity.log(
             db, lead.id, user.id, "assigned",
             f"Assigned to {new_user.name}" if new_user else "Unassigned",
         )
+        if new_user and new_user.id != user.id:
+            notify(
+                db, new_user.id, "lead_assigned",
+                f"Lead assigned to you: {lead.name}",
+                lead_id=lead.id,
+            )
     if "product_id" in data and data["product_id"] != lead.product_id:
         new_product = db.get(Product, data["product_id"]) if data["product_id"] else None
         if new_product and new_product.vertical_id != lead.vertical_id:
@@ -167,6 +197,12 @@ def update_lead(
         activity.log(
             db, lead.id, user.id, "product_set",
             f"Interested in {new_product.name}" if new_product else "Product cleared",
+        )
+    if "follow_up_at" in data and data["follow_up_at"] != lead.follow_up_at:
+        when = data["follow_up_at"]
+        activity.log(
+            db, lead.id, user.id, "follow_up",
+            f"Follow-up set for {when.isoformat()}" if when else "Follow-up cleared",
         )
 
     for k, v in data.items():
@@ -188,5 +224,7 @@ def delete_lead(
     # Postgres enforces FKs (SQLite didn't): remove children before the lead
     db.query(Comment).filter(Comment.lead_id == lead_id).delete()
     db.query(ActivityLog).filter(ActivityLog.lead_id == lead_id).delete()
+    db.query(Notification).filter(Notification.lead_id == lead_id).delete()
+    db.query(GeneratedReport).filter(GeneratedReport.lead_id == lead_id).delete()
     db.delete(lead)
     db.commit()

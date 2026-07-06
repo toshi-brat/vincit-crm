@@ -25,6 +25,9 @@ crm.tar.gz
 # Backups
 backups/
 
+# Uploaded/generated files (local dev; prod uses a Docker volume)
+backend/data/
+
 # OS / editor
 .DS_Store
 Thumbs.db

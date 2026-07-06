@@ -55,3 +55,14 @@
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Printing (invoices): only the marked print area shows */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-area {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+}

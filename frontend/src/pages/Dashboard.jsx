@@ -56,17 +56,76 @@ function BarList({ title, items, getLabel, getValue, getColor }) {
   );
 }
 
+function TeamTable({ rows }) {
+  return (
+    <div className="card p-5">
+      <h2 className="font-semibold text-slate-800 mb-4">Team performance</h2>
+      {rows.length === 0 ? (
+        <p className="text-gray-400 text-sm">No assigned leads yet.</p>
+      ) : (
+        <div className="overflow-x-auto -mx-1">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-slate-400 uppercase tracking-wide">
+              <tr>
+                <th className="px-1 py-2">Member</th>
+                <th className="px-1 py-2 text-right">Leads</th>
+                <th className="px-1 py-2 text-right">Won</th>
+                <th className="px-1 py-2 text-right">Lost</th>
+                <th className="px-1 py-2 text-right">Win rate</th>
+                <th className="px-1 py-2 text-right">Avg. response</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-slate-100">
+                  <td className="px-1 py-2.5 font-medium text-slate-700">
+                    {r.name}
+                  </td>
+                  <td className="px-1 py-2.5 text-right text-slate-600">
+                    {r.total}
+                  </td>
+                  <td className="px-1 py-2.5 text-right text-green-600">
+                    {r.won}
+                  </td>
+                  <td className="px-1 py-2.5 text-right text-red-500">
+                    {r.lost}
+                  </td>
+                  <td className="px-1 py-2.5 text-right">
+                    {r.win_rate != null ? `${r.win_rate}%` : "—"}
+                  </td>
+                  <td className="px-1 py-2.5 text-right text-slate-500">
+                    {r.avg_response_hours != null
+                      ? r.avg_response_hours < 24
+                        ? `${r.avg_response_hours}h`
+                        : `${(r.avg_response_hours / 24).toFixed(1)}d`
+                      : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const { currentId, current } = useVertical();
   const isAdmin = user?.role === "admin";
   const [s, setS] = useState(null);
+  const [team, setTeam] = useState(null);
 
   useEffect(() => {
     if (!currentId) return;
     setS(null);
     api.get("/stats/summary").then((r) => setS(r.data));
-  }, [currentId]);
+    if (isAdmin) {
+      setTeam(null);
+      api.get("/stats/team").then((r) => setTeam(r.data));
+    }
+  }, [currentId, isAdmin]);
 
   if (!s) return <div className="text-gray-400">Loading…</div>;
 
@@ -127,6 +186,8 @@ export default function Dashboard() {
           />
         )}
       </div>
+
+      {isAdmin && team && <TeamTable rows={team} />}
     </div>
   );
 }

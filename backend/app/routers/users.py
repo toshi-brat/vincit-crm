@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import require_admin
-from ..models import User, Vertical
+from ..models import Module, User, Vertical
 from ..schemas import UserCreate, UserOut, UserUpdate
 from ..security import hash_password
 
@@ -15,6 +15,12 @@ def _load_verticals(db: Session, ids: list[int]) -> list[Vertical]:
     if not ids:
         return []
     return list(db.scalars(select(Vertical).where(Vertical.id.in_(ids))).all())
+
+
+def _load_modules(db: Session, ids: list[int]) -> list[Module]:
+    if not ids:
+        return []
+    return list(db.scalars(select(Module).where(Module.id.in_(ids))).all())
 
 
 @router.get("", response_model=list[UserOut])
@@ -35,6 +41,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)):
         role=payload.role,
         password_hash=hash_password(payload.password),
         verticals=_load_verticals(db, payload.vertical_ids),
+        modules=_load_modules(db, payload.module_ids),
     )
     db.add(user)
     db.commit()
@@ -55,6 +62,8 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
             raise HTTPException(status_code=409, detail="Email already exists")
     if "vertical_ids" in data:
         user.verticals = _load_verticals(db, data.pop("vertical_ids") or [])
+    if "module_ids" in data:
+        user.modules = _load_modules(db, data.pop("module_ids") or [])
     for k, v in data.items():
         setattr(user, k, v)
     db.commit()

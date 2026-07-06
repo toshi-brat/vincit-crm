@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useVertical } from "../vertical/VerticalContext";
 import StageManager from "../components/StageManager";
 import LeadDrawer from "../components/LeadDrawer";
+import ContactIcons from "../components/ContactIcons";
 
 function initials(name = "") {
   return name
@@ -230,10 +231,17 @@ export default function Pipeline() {
                             </div>
 
                             {(l.phone || l.company) && (
-                              <div className="text-xs text-slate-500 mt-1">
-                                {l.phone}
-                                {l.phone && l.company ? " · " : ""}
-                                {l.company}
+                              <div className="flex items-center justify-between gap-2 mt-1">
+                                <div className="text-xs text-slate-500 truncate">
+                                  {l.phone}
+                                  {l.phone && l.company ? " · " : ""}
+                                  {l.company}
+                                </div>
+                                <ContactIcons
+                                  phone={l.phone}
+                                  email={l.email}
+                                  message={`Hi ${l.name}, `}
+                                />
                               </div>
                             )}
 

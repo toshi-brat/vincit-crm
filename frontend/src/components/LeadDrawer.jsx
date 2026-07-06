@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api/client";
+import { useAuth } from "../auth/AuthContext";
+import ContactIcons from "./ContactIcons";
+import { mailHref } from "../utils/contact";
 
 function timeAgo(iso) {
   const d = new Date(iso);
@@ -7,6 +11,10 @@ function timeAgo(iso) {
 }
 
 export default function LeadDrawer({ leadId, onClose, onUpdated }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const canInvoice =
+    user?.role === "admin" || (user?.modules || []).some((m) => m.slug === "accounts");
   const [lead, setLead] = useState(null);
   const [comments, setComments] = useState([]);
   const [activity, setActivity] = useState([]);
@@ -112,6 +120,23 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
                   {!isEditing && lead.company && (
                     <p className="text-sm text-gray-500">{lead.company}</p>
                   )}
+                  {!isEditing && (
+                    <div className="flex items-center gap-3 mt-2">
+                      <ContactIcons
+                        phone={lead.phone}
+                        email={lead.email}
+                        message={`Hi ${lead.name}, `}
+                      />
+                      {canInvoice && (
+                        <button
+                          onClick={() => navigate(`/invoices?lead_id=${lead.id}`)}
+                          className="text-xs text-indigo-600 hover:underline"
+                        >
+                          Create invoice
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <button
                   onClick={onClose}
@@ -163,6 +188,14 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
                     <label className="block text-xs text-gray-500">Preferred Countries</label>
                     <input className="w-full border rounded px-2 py-1" value={editForm.preferred_countries || ""} onChange={e => setEditForm({...editForm, preferred_countries: e.target.value})} />
                   </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Follow-up date</label>
+                    <input type="date" className="w-full border rounded px-2 py-1" value={editForm.follow_up_at || ""} onChange={e => setEditForm({...editForm, follow_up_at: e.target.value || null})} />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500">Next action</label>
+                    <input className="w-full border rounded px-2 py-1" placeholder="e.g. Call re documents" value={editForm.next_action || ""} onChange={e => setEditForm({...editForm, next_action: e.target.value})} />
+                  </div>
                   <div className="col-span-2">
                     <label className="block text-xs text-gray-500">Product (interest)</label>
                     <select
@@ -184,7 +217,7 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
                 </div>
               ) : (
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <Detail label="Email" value={lead.email} />
+                  <Detail label="Email" value={lead.email} href={mailHref(lead.email)} />
                   <Detail label="Phone" value={lead.phone} />
                   <Detail label="Alt Phone" value={lead.alt_phone} />
                   <Detail label="Location" value={lead.location} />
@@ -194,6 +227,8 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
                   <Detail label="Pref. Countries" value={lead.preferred_countries} />
                   <Detail label="Source" value={lead.source} />
                   <Detail label="Assignee" value={lead.assignee?.name} />
+                  <Detail label="Follow-up" value={lead.follow_up_at} />
+                  <Detail label="Next action" value={lead.next_action} />
                   <div className="col-span-2">
                     <div className="text-xs text-gray-400">Product</div>
                     {lead.product ? (
@@ -313,11 +348,21 @@ export default function LeadDrawer({ leadId, onClose, onUpdated }) {
   );
 }
 
-function Detail({ label, value }) {
+function Detail({ label, value, href }) {
   return (
     <div>
       <div className="text-xs text-gray-400">{label}</div>
-      <div className="text-gray-700">{value || "—"}</div>
+      {value && href ? (
+        <a
+          href={href}
+          onClick={(e) => e.stopPropagation()}
+          className="text-indigo-600 hover:underline"
+        >
+          {value}
+        </a>
+      ) : (
+        <div className="text-gray-700">{value || "—"}</div>
+      )}
     </div>
   );
 }

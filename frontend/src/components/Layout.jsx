@@ -2,6 +2,8 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useVertical } from "../vertical/VerticalContext";
 import Logo, { LogoMark } from "./Logo";
+import GlobalSearch from "./GlobalSearch";
+import NotificationBell from "./NotificationBell";
 
 const NAV = [
   {
@@ -13,6 +15,17 @@ const NAV = [
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M3.75 13.5h6v6.75h-6zM3.75 3.75h6V10.5h-6zM13.5 3.75h6.75v6h-6.75zM13.5 12.75h6.75v7.5H13.5z"
+      />
+    ),
+  },
+  {
+    to: "/my-day",
+    label: "My Day",
+    icon: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
       />
     ),
   },
@@ -71,6 +84,42 @@ const NAV = [
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"
+      />
+    ),
+  },
+  {
+    to: "/reports",
+    label: "Reports",
+    module: "reports",
+    icon: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
+      />
+    ),
+  },
+  {
+    to: "/invoices",
+    label: "Invoices",
+    module: "accounts",
+    icon: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z"
+      />
+    ),
+  },
+  {
+    to: "/resumes",
+    label: "Resumes",
+    module: "resumes",
+    icon: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 12h6m-6 3h6m-7.5 6h9a2.25 2.25 0 002.25-2.25V6.31a2.25 2.25 0 00-.659-1.591L14.63 1.66A2.25 2.25 0 0013.038 1H7.5A2.25 2.25 0 005.25 3.25v15.5A2.25 2.25 0 007.5 21z"
       />
     ),
   },
@@ -158,7 +207,12 @@ function VerticalSwitcher({ compact }) {
 export default function Layout() {
   const { user, logout } = useAuth();
   const isAdmin = user?.role === "admin";
-  const items = NAV.filter((n) => !n.admin || isAdmin);
+  const moduleSlugs = new Set((user?.modules || []).map((m) => m.slug));
+  const items = NAV.filter((n) => {
+    if (n.admin && !isAdmin) return false;
+    if (n.module && !isAdmin && !moduleSlugs.has(n.module)) return false;
+    return true;
+  });
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
@@ -170,7 +224,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen flex bg-slate-100">
       {/* Sidebar (desktop) */}
-      <aside className="hidden md:flex md:flex-col w-60 shrink-0 bg-slate-900 text-slate-300 sticky top-0 h-screen">
+      <aside className="no-print hidden md:flex md:flex-col w-60 shrink-0 bg-slate-900 text-slate-300 sticky top-0 h-screen">
         <div className="px-5 py-5 border-b border-white/5">
           <Logo size={34} subtitle="Lead workspace" />
         </div>
@@ -180,6 +234,13 @@ export default function Layout() {
             Vertical
           </div>
           <VerticalSwitcher />
+        </div>
+
+        <div className="px-3 pt-3 flex items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <GlobalSearch compact />
+          </div>
+          <NotificationBell compact />
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1">
@@ -228,10 +289,11 @@ export default function Layout() {
 
       {/* Mobile top bar + content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-20">
+        <header className="no-print md:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-20">
           <Logo size={28} textClassName="text-white text-sm" />
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <VerticalSwitcher compact />
+            <NotificationBell compact />
             <button
               onClick={logout}
               className="text-xs text-slate-400 hover:text-red-400"
@@ -240,7 +302,10 @@ export default function Layout() {
             </button>
           </div>
         </header>
-        <nav className="md:hidden bg-slate-900 px-2 pb-2 flex gap-1 overflow-x-auto sticky top-12 z-20">
+        <div className="no-print md:hidden bg-slate-900 px-3 pb-2">
+          <GlobalSearch compact />
+        </div>
+        <nav className="no-print md:hidden bg-slate-900 px-2 pb-2 flex gap-1 overflow-x-auto">
           {items.map((n) => (
             <NavLink
               key={n.to}

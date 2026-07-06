@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useVertical } from "../vertical/VerticalContext";
 import LeadDrawer from "../components/LeadDrawer";
+import { downloadCSV } from "../utils/csv";
 
 const emptyLead = {
   name: "",
@@ -21,7 +23,7 @@ const emptyLead = {
 
 export default function Leads() {
   const { user } = useAuth();
-  const { currentId } = useVertical();
+  const { currentId, current } = useVertical();
   const isAdmin = user?.role === "admin";
 
   const [leads, setLeads] = useState([]);
@@ -38,11 +40,42 @@ export default function Leads() {
   const [error, setError] = useState("");
   const [openLeadId, setOpenLeadId] = useState(null);
   const [selectedLeads, setSelectedLeads] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(100);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Deep-link from global search: /leads?open=<id>
+  useEffect(() => {
+    const openId = searchParams.get("open");
+    if (openId) {
+      setOpenLeadId(Number(openId));
+      searchParams.delete("open");
+      setSearchParams(searchParams, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const stageById = useMemo(
     () => Object.fromEntries(stages.map((s) => [s.id, s])),
     [stages]
   );
+
+  const totalPages =
+    pageSize === "all" ? 1 : Math.max(1, Math.ceil(leads.length / pageSize));
+
+  const pagedLeads = useMemo(() => {
+    if (pageSize === "all") return leads;
+    const start = (page - 1) * pageSize;
+    return leads.slice(start, start + pageSize);
+  }, [leads, page, pageSize]);
+
+  // Keep page in range when the result set or size changes
+  useEffect(() => {
+    setPage((p) => Math.min(p, totalPages));
+  }, [totalPages]);
+  useEffect(() => {
+    setPage(1);
+  }, [filters, currentId, pageSize]);
 
   async function loadLeads() {
     if (!currentId) return;
@@ -104,15 +137,50 @@ export default function Leads() {
     setLeads((ls) => ls.map((l) => (l.id === lead.id ? data : l)));
   }
 
+  // Select-all toggles the current page (bulk banner offers "all filtered")
   function toggleSelectAll(e) {
-    if (e.target.checked) setSelectedLeads(leads.map(l => l.id));
-    else setSelectedLeads([]);
+    const ids = pagedLeads.map((l) => l.id);
+    if (e.target.checked) {
+      setSelectedLeads((prev) => Array.from(new Set([...prev, ...ids])));
+    } else {
+      const idset = new Set(ids);
+      setSelectedLeads((prev) => prev.filter((id) => !idset.has(id)));
+    }
   }
+
+  const pageAllSelected =
+    pagedLeads.length > 0 &&
+    pagedLeads.every((l) => selectedLeads.includes(l.id));
 
   function toggleSelectLead(id) {
     setSelectedLeads(prev => 
       prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
     );
+  }
+
+  function exportCSV() {
+    const rows = leads.map((l) => ({
+      Name: l.name,
+      Email: l.email || "",
+      Phone: l.phone || "",
+      "Alt Phone": l.alt_phone || "",
+      Company: l.company || "",
+      Source: l.source || "",
+      Stage: stageById[l.stage_id]?.name || "",
+      Assignee: l.assignee?.name || "",
+      Product: l.product?.name || "",
+      Location: l.location || "",
+      "NEET Score": l.neet_score ?? "",
+      "NEET Exam Year": l.neet_exam_year ?? "",
+      "Preferred Countries": l.preferred_countries || "",
+      Budget: l.budget || "",
+      "Follow-up": l.follow_up_at || "",
+      "Next Action": l.next_action || "",
+      Notes: l.notes || "",
+      "Created At": l.created_at,
+    }));
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCSV(rows, `leads-${current?.name || "export"}-${stamp}.csv`);
   }
 
   async function bulkAssign(value) {
@@ -133,12 +201,21 @@ export default function Leads() {
         <h1 className="text-xl font-bold text-gray-800">
           Leads <span className="text-gray-400 text-sm">({leads.length})</span>
         </h1>
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="bg-indigo-600 text-white rounded-lg px-3 py-2 text-sm font-medium hover:bg-indigo-700 shadow-sm"
-        >
-          {showForm ? "Close" : "+ Add lead"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={exportCSV}
+            disabled={leads.length === 0}
+            className="border border-gray-200 text-gray-600 rounded-lg px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-40"
+          >
+            ⬇ Export CSV
+          </button>
+          <button
+            onClick={() => setShowForm((v) => !v)}
+            className="bg-indigo-600 text-white rounded-lg px-3 py-2 text-sm font-medium hover:bg-indigo-700 shadow-sm"
+          >
+            {showForm ? "Close" : "+ Add lead"}
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -187,8 +264,16 @@ export default function Leads() {
 
       {/* Bulk Actions Banner */}
       {selectedLeads.length > 0 && isAdmin && (
-        <div className="bg-indigo-50 border border-indigo-100 text-indigo-800 rounded-xl p-3 mb-4 flex items-center gap-4 text-sm">
-          <span className="font-medium">{selectedLeads.length} leads selected</span>
+        <div className="bg-indigo-50 border border-indigo-100 text-indigo-800 rounded-xl p-3 mb-4 flex items-center gap-4 text-sm flex-wrap">
+          <span className="font-medium">{selectedLeads.length} selected</span>
+          {selectedLeads.length < leads.length && (
+            <button
+              onClick={() => setSelectedLeads(leads.map((l) => l.id))}
+              className="text-indigo-600 hover:text-indigo-800 underline"
+            >
+              Select all {leads.length} filtered
+            </button>
+          )}
           <div className="flex items-center gap-2">
             <span className="text-gray-500">Assign to:</span>
             <select
@@ -322,7 +407,7 @@ export default function Leads() {
             <tr>
               {isAdmin && (
                 <th className="px-4 py-3 w-10">
-                  <input type="checkbox" checked={leads.length > 0 && selectedLeads.length === leads.length} onChange={toggleSelectAll} className="rounded text-indigo-600 focus:ring-indigo-500" />
+                  <input type="checkbox" checked={pageAllSelected} onChange={toggleSelectAll} className="rounded text-indigo-600 focus:ring-indigo-500" title="Select this page" />
                 </th>
               )}
               <th className="px-4 py-3">Name</th>
@@ -335,7 +420,7 @@ export default function Leads() {
             </tr>
           </thead>
           <tbody>
-            {leads.map((l) => {
+            {pagedLeads.map((l) => {
               const st = stageById[l.stage_id];
               return (
                 <tr key={l.id} className={`border-t hover:bg-gray-50 ${selectedLeads.includes(l.id) ? 'bg-indigo-50/30' : ''}`}>
@@ -419,6 +504,75 @@ export default function Leads() {
           </tbody>
         </table>
       </div>
+
+      {/* Pagination */}
+      {leads.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-3 text-sm text-gray-600">
+          <div className="flex items-center gap-2">
+            <span>Show</span>
+            <select
+              value={pageSize}
+              onChange={(e) =>
+                setPageSize(
+                  e.target.value === "all" ? "all" : Number(e.target.value)
+                )
+              }
+              className="border rounded-md px-2 py-1 bg-white"
+            >
+              {[50, 100, 200, 500].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+              <option value="all">All</option>
+            </select>
+            <span className="text-gray-400">
+              {pageSize === "all"
+                ? `${leads.length} leads`
+                : `${(page - 1) * pageSize + 1}–${Math.min(
+                    page * pageSize,
+                    leads.length
+                  )} of ${leads.length}`}
+            </span>
+          </div>
+
+          {pageSize !== "all" && totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setPage(1)}
+                disabled={page === 1}
+                className="px-2 py-1 rounded-md border disabled:opacity-40 hover:bg-gray-50"
+              >
+                «
+              </button>
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="px-2 py-1 rounded-md border disabled:opacity-40 hover:bg-gray-50"
+              >
+                ‹ Prev
+              </button>
+              <span className="px-2 text-gray-500">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+                className="px-2 py-1 rounded-md border disabled:opacity-40 hover:bg-gray-50"
+              >
+                Next ›
+              </button>
+              <button
+                onClick={() => setPage(totalPages)}
+                disabled={page === totalPages}
+                className="px-2 py-1 rounded-md border disabled:opacity-40 hover:bg-gray-50"
+              >
+                »
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {openLeadId && (
         <LeadDrawer

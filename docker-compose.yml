@@ -26,6 +26,10 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
       ADMIN_NAME: ${ADMIN_NAME:-Admin}
+      DATA_DIR: /app/data
+    volumes:
+      # Uploaded report templates + generated reports — survives rebuilds
+      - report_data:/app/data
     ports:
       - "8000:8000"
 
@@ -43,3 +47,4 @@ services:
 
 volumes:
   pgdata:
+  report_data:

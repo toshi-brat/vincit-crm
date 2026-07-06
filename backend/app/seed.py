@@ -2,12 +2,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import Role, Stage, User, Vertical
+from .models import Module, Role, Stage, User, Vertical
 from .security import hash_password
 
 DEFAULT_VERTICALS = [
     {"name": "MBBS", "slug": "mbbs", "color": "#0ea5e9", "order": 0},
     {"name": "Careers", "slug": "careers", "color": "#8b5cf6", "order": 1},
+]
+
+# Accounts/Resumes/Reports are added here as each module ships. New modules
+# are deliberately NOT auto-granted to members — only admins see them
+# implicitly; admin opts members in from Team.
+DEFAULT_MODULES = [
+    {"name": "CRM", "slug": "crm", "order": 0},
+    {"name": "Reports", "slug": "reports", "order": 1},
+    {"name": "Accounts", "slug": "accounts", "order": 2},
+    {"name": "Resumes", "slug": "resumes", "order": 3},
 ]
 
 DEFAULT_STAGES = [
@@ -26,6 +36,15 @@ def seed_verticals(db: Session) -> None:
         return
     for v in DEFAULT_VERTICALS:
         db.add(Vertical(**v))
+    db.commit()
+
+
+def seed_modules(db: Session) -> None:
+    """Create default top-level modules on first run."""
+    existing = {m.slug for m in db.scalars(select(Module)).all()}
+    for m in DEFAULT_MODULES:
+        if m["slug"] not in existing:
+            db.add(Module(**m))
     db.commit()
 
 

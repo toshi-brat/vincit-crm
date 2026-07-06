@@ -7,6 +7,7 @@ from ..deps import get_current_user
 from ..models import Comment, Lead, Role, User
 from ..schemas import CommentCreate, CommentOut
 from ..services import activity
+from ..services.notifications import notify
 
 router = APIRouter(prefix="/leads/{lead_id}/comments", tags=["comments"])
 
@@ -48,6 +49,16 @@ def add_comment(
     comment = Comment(lead_id=lead_id, user_id=user.id, body=body)
     db.add(comment)
     activity.log(db, lead_id, user.id, "commented", body[:80])
+
+    lead = db.get(Lead, lead_id)
+    if lead.assigned_to and lead.assigned_to != user.id:
+        notify(
+            db, lead.assigned_to, "comment",
+            f"New comment on {lead.name}",
+            body=body[:140],
+            lead_id=lead_id,
+        )
+
     db.commit()
     db.refresh(comment)
     return comment
