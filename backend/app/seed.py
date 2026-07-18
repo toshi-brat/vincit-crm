@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .models import Module, Role, Stage, User, Vertical
+from .models import CounsellingRound, Module, Role, Stage, User, Vertical
 from .security import hash_password
 
 DEFAULT_VERTICALS = [
@@ -18,6 +18,57 @@ DEFAULT_MODULES = [
     {"name": "Reports", "slug": "reports", "order": 1},
     {"name": "Accounts", "slug": "accounts", "order": 2},
     {"name": "Resumes", "slug": "resumes", "order": 3},
+]
+
+DEFAULT_COUNSELLING_ROUNDS = [
+    {
+        "round_key": "round1",
+        "round_label": "AIQ Round 1",
+        "typical_window": "July–August",
+        "what_happens": "Initial allotment based on choices filled and rank. Candidates report to the allotted college or wait for a possible upgrade.",
+        "what_changes_template": "The tightest closing ranks of the whole cycle — if {category} category isn't comfortably in reach here, don't set the expectation of a Round 1 seat in {state}.",
+        "order_index": 0,
+    },
+    {
+        "round_key": "round2",
+        "round_label": "AIQ Round 2",
+        "typical_window": "August",
+        "what_happens": "Upgrades from Round 1 seats free up vacancies. Candidates who didn't report or who upgraded release seats back into the pool.",
+        "what_changes_template": "Historically the single biggest jump in closing rank of any round — Round 1 toppers upgrading out opens real room for borderline {category}-category candidates in {state}.",
+        "order_index": 1,
+    },
+    {
+        "round_key": "round3",
+        "round_label": "AIQ Round 3",
+        "typical_window": "August–September",
+        "what_happens": "A further round on remaining AIQ seats. Movement is smaller than Round 1→2 but still meaningful.",
+        "what_changes_template": "Closing ranks keep loosening for {category} category, though the pace of change slows compared to Round 2 — check {state}'s parallel state-quota round too.",
+        "order_index": 2,
+    },
+    {
+        "round_key": "stray",
+        "round_label": "Round 4 (Stray Vacancy)",
+        "typical_window": "September",
+        "what_happens": "Remaining seats after Round 3 no-shows/defaults are opened as stray vacancies.",
+        "what_changes_template": "The list mostly stabilizes by this point for {category} category — expect only marginal further movement, not another big jump.",
+        "order_index": 3,
+    },
+    {
+        "round_key": "special_stray",
+        "round_label": "Round 5 (Special Stray)",
+        "typical_window": "September–October",
+        "what_happens": "Final round. Only seats left vacant from reporting defaults across all prior rounds are offered.",
+        "what_changes_template": "Last resort for {category} category — very limited college choice remains, and availability is unpredictable.",
+        "order_index": 4,
+    },
+    {
+        "round_key": "state_parallel",
+        "round_label": "State Counselling (parallel)",
+        "typical_window": "Aug–Nov, runs alongside AIQ",
+        "what_happens": "Each state runs its own counselling authority and timeline, separate from MCC's AIQ process.",
+        "what_changes_template": "Register for {state}'s own state counselling separately and immediately — don't rely on AIQ alone; missing the state registration window is a common, avoidable mistake.",
+        "order_index": 5,
+    },
 ]
 
 DEFAULT_STAGES = [
@@ -58,6 +109,15 @@ def seed_stages(db: Session) -> None:
             continue
         for s in DEFAULT_STAGES:
             db.add(Stage(vertical_id=vertical.id, **s))
+    db.commit()
+
+
+def seed_counselling_rounds(db: Session) -> None:
+    """Seed the default MCC/state counselling round explainer content, once."""
+    existing = {r.round_key for r in db.scalars(select(CounsellingRound)).all()}
+    for r in DEFAULT_COUNSELLING_ROUNDS:
+        if r["round_key"] not in existing:
+            db.add(CounsellingRound(**r))
     db.commit()
 
 

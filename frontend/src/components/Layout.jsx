@@ -41,6 +41,30 @@ const NAV = [
     ),
   },
   {
+    to: "/mbbs-guide",
+    label: "MBBS Guide",
+    vertical: "mbbs",
+    icon: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
+      />
+    ),
+  },
+  {
+    to: "/india-playbook",
+    label: "India Playbook",
+    vertical: "mbbs",
+    icon: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z"
+      />
+    ),
+  },
+  {
     to: "/pipeline",
     label: "Pipeline",
     icon: (
@@ -88,9 +112,23 @@ const NAV = [
     ),
   },
   {
+    to: "/daily-report",
+    label: "Daily Report",
+    admin: true,
+    icon: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"
+      />
+    ),
+  },
+  {
     to: "/reports",
     label: "Reports",
     module: "reports",
+    // Built and working, deliberately not surfaced in the UI yet.
+    disabled: true,
     icon: (
       <path
         strokeLinecap="round"
@@ -103,6 +141,7 @@ const NAV = [
     to: "/invoices",
     label: "Invoices",
     module: "accounts",
+    disabled: true,
     icon: (
       <path
         strokeLinecap="round"
@@ -115,6 +154,7 @@ const NAV = [
     to: "/resumes",
     label: "Resumes",
     module: "resumes",
+    disabled: true,
     icon: (
       <path
         strokeLinecap="round"
@@ -206,16 +246,19 @@ function VerticalSwitcher({ compact }) {
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const { current } = useVertical();
   const isAdmin = user?.role === "admin";
   const moduleSlugs = new Set((user?.modules || []).map((m) => m.slug));
   const items = NAV.filter((n) => {
+    if (n.disabled) return false;
     if (n.admin && !isAdmin) return false;
     if (n.module && !isAdmin && !moduleSlugs.has(n.module)) return false;
+    if (n.vertical && current?.slug !== n.vertical) return false;
     return true;
   });
 
   const linkClass = ({ isActive }) =>
-    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+    `flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition ${
       isActive
         ? "bg-gradient-to-r from-[#E9C767] to-[#C9A227] text-slate-900 font-semibold shadow-md shadow-black/30"
         : "text-slate-400 hover:text-white hover:bg-white/5"
@@ -224,26 +267,28 @@ export default function Layout() {
   return (
     <div className="min-h-screen flex bg-slate-100">
       {/* Sidebar (desktop) */}
-      <aside className="no-print hidden md:flex md:flex-col w-60 shrink-0 bg-slate-900 text-slate-300 sticky top-0 h-screen">
-        <div className="px-5 py-5 border-b border-white/5">
+      <aside className="no-print hidden md:flex md:flex-col w-60 shrink-0 bg-slate-900 text-slate-300 sticky top-0 h-screen min-h-0">
+        <div className="px-5 py-4 border-b border-white/5 shrink-0">
           <Logo size={34} subtitle="Lead workspace" />
         </div>
 
-        <div className="px-3 pt-4">
+        <div className="px-3 pt-3 shrink-0">
           <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5 px-1">
             Vertical
           </div>
           <VerticalSwitcher />
         </div>
 
-        <div className="px-3 pt-3 flex items-center gap-2">
+        <div className="px-3 pt-2.5 flex items-center gap-2 shrink-0">
           <div className="flex-1 min-w-0">
             <GlobalSearch compact />
           </div>
-          <NotificationBell compact />
+          <NotificationBell compact panelAlign="left" />
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        {/* min-h-0 + overflow lets the nav scroll on short screens instead of
+            clipping items / crushing the user footer */}
+        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-0.5 [scrollbar-width:thin] [scrollbar-color:#334155_transparent]">
           {items.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={linkClass}>
               <Icon>{n.icon}</Icon>
@@ -252,7 +297,7 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="px-3 py-4 border-t border-white/5">
+        <div className="px-3 py-3 border-t border-white/5 shrink-0">
           <div className="flex items-center gap-3 px-2">
             <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-xs font-semibold text-white">
               {initials(user?.name)}

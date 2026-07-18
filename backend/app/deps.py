@@ -1,11 +1,13 @@
-from fastapi import Depends, HTTPException, Query, status
+from datetime import datetime, timezone
+
+from fastapi import Depends, Header, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import Module, Role, User, Vertical
-from .security import decode_token
+from .models import ApiKey, Module, Role, User, Vertical
+from .security import decode_token, hash_api_key
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
@@ -55,6 +57,26 @@ def require_vertical(
             detail="No access to this vertical",
         )
     return vertical_id
+
+
+def require_api_key(
+    x_api_key: str | None = Header(None, alias="X-API-Key"),
+    db: Session = Depends(get_db),
+) -> ApiKey:
+    """Authenticate an inbound request by its API key (X-API-Key header).
+    Returns the active ApiKey and stamps last_used_at."""
+    if not x_api_key:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing X-API-Key header"
+        )
+    key = db.scalar(select(ApiKey).where(ApiKey.key_hash == hash_api_key(x_api_key)))
+    if not key or not key.active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or revoked API key"
+        )
+    key.last_used_at = datetime.now(timezone.utc)
+    db.commit()
+    return key
 
 
 def user_module_slugs(db: Session, user: User) -> set[str]:

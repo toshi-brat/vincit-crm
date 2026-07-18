@@ -11,9 +11,13 @@ import Pipeline from "./pages/Pipeline";
 import Import from "./pages/Import";
 import Products from "./pages/Products";
 import Team from "./pages/Team";
+import DailyReport from "./pages/DailyReport";
+import MBBSGuide from "./pages/MBBSGuide";
+import IndiaPlaybook from "./pages/IndiaPlaybook";
 import Reports from "./pages/Reports";
 import Invoices from "./pages/Invoices";
 import Resumes from "./pages/Resumes";
+import { MODULES_LIVE } from "./moduleFlags";
 
 export default function App() {
   return (
@@ -34,6 +38,8 @@ export default function App() {
             <Route path="/my-day" element={<DayWork />} />
             <Route path="/leads" element={<Leads />} />
             <Route path="/pipeline" element={<Pipeline />} />
+            <Route path="/mbbs-guide" element={<MBBSGuide />} />
+            <Route path="/india-playbook" element={<IndiaPlaybook />} />
             <Route
               path="/products"
               element={
@@ -59,29 +65,43 @@ export default function App() {
               }
             />
             <Route
-              path="/reports"
+              path="/daily-report"
               element={
-                <ProtectedRoute module="reports">
-                  <Reports />
+                <ProtectedRoute adminOnly>
+                  <DailyReport />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/invoices"
-              element={
-                <ProtectedRoute module="accounts">
-                  <Invoices />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/resumes"
-              element={
-                <ProtectedRoute module="resumes">
-                  <Resumes />
-                </ProtectedRoute>
-              }
-            />
+            {MODULES_LIVE.reports && (
+              <Route
+                path="/reports"
+                element={
+                  <ProtectedRoute module="reports">
+                    <Reports />
+                  </ProtectedRoute>
+                }
+              />
+            )}
+            {MODULES_LIVE.accounts && (
+              <Route
+                path="/invoices"
+                element={
+                  <ProtectedRoute module="accounts">
+                    <Invoices />
+                  </ProtectedRoute>
+                }
+              />
+            )}
+            {MODULES_LIVE.resumes && (
+              <Route
+                path="/resumes"
+                element={
+                  <ProtectedRoute module="resumes">
+                    <Resumes />
+                  </ProtectedRoute>
+                }
+              />
+            )}
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

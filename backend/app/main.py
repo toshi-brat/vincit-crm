@@ -9,6 +9,8 @@ from .db import Base, SessionLocal, engine
 from .routers import (
     auth,
     comments,
+    counselling,
+    daily_report,
     daywork,
     imports,
     invoices,
@@ -16,6 +18,7 @@ from .routers import (
     modules,
     notifications,
     products,
+    public,
     reports,
     resumes,
     search,
@@ -24,7 +27,13 @@ from .routers import (
     users,
     verticals,
 )
-from .seed import seed_admin, seed_modules, seed_stages, seed_verticals
+from .seed import (
+    seed_admin,
+    seed_counselling_rounds,
+    seed_modules,
+    seed_stages,
+    seed_verticals,
+)
 
 
 @asynccontextmanager
@@ -36,6 +45,7 @@ async def lifespan(app: FastAPI):
         seed_modules(db)
         seed_verticals(db)
         seed_stages(db)
+        seed_counselling_rounds(db)
         seed_admin(db)
     finally:
         db.close()
@@ -58,11 +68,14 @@ app.include_router(verticals.router)
 app.include_router(users.router)
 app.include_router(stages.router)
 app.include_router(products.router)
+app.include_router(counselling.router)
 app.include_router(leads.router)
+app.include_router(public.router)
 app.include_router(comments.router)
 app.include_router(imports.router)
 app.include_router(stats.router)
 app.include_router(daywork.router)
+app.include_router(daily_report.router)
 app.include_router(search.router)
 app.include_router(notifications.router)
 app.include_router(reports.router)

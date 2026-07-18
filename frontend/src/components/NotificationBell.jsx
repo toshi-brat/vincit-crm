@@ -19,7 +19,7 @@ const ICONS = {
   comment: "💬",
 };
 
-export default function NotificationBell({ compact }) {
+export default function NotificationBell({ compact, panelAlign = "right" }) {
   const navigate = useNavigate();
   const { currentId, setCurrent } = useVertical();
   const [summary, setSummary] = useState({ unread: 0, overdue: 0, due_today: 0 });
@@ -106,7 +106,11 @@ export default function NotificationBell({ compact }) {
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-2 w-80 max-w-[90vw] right-0 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden">
+        <div
+          className={`absolute z-30 mt-2 w-80 max-w-[90vw] bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden ${
+            panelAlign === "left" ? "left-0" : "right-0"
+          }`}
+        >
           <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100">
             <span className="text-sm font-semibold text-slate-700">
               Notifications

@@ -1,0 +1,210 @@
+{
+  "_readme": [
+    "Product catalogue source data — MBBS Abroad universities (curated set).",
+    "Edit this file directly, then re-run:",
+    "  backend/.venv/Scripts/python.exe backend/scripts/import_abroad_universities.py",
+    "Import is idempotent (matches on college_name): updates if it exists, inserts if new.",
+    "'highlights' = one bullet per array item (shown as feature chips in the brochure PDF).",
+    "'tagline' = one-line hook under the college name in the brochure.",
+    "Fees per year unless _one_time; currency is per-college. For B2B/mixed-currency colleges",
+    "the clean fields are filled and the rest is preserved in 'notes' — verify the current fee card."
+  ],
+  "colleges": [
+    {
+      "college_name": "European University, Georgia",
+      "country": "Georgia", "city": "Tbilisi", "currency": "USD",
+      "tuition_fee_annual": 6500, "mess_fee_annual": null, "hostel_fee_annual": 3600,
+      "otc_one_time": 2000, "counselling_fee_one_time": 250, "trc_one_time": 300,
+      "fmge_exam_fee_annual": 200,
+      "duration": "6 years", "medium": "English", "established": 1998,
+      "recognised_by": "NMC, WHO, ECFMG",
+      "tagline": "A pathway to becoming a world-class doctor.",
+      "highlights": [
+        "Globally recognised degree (NMC, WHO, ECFMG)",
+        "Established 1998 · European-standard education",
+        "Special USMLE preparation & high MCI passing ratio",
+        "Early & continuous clinical rotations every year",
+        "Safe, friendly & multicultural environment"
+      ],
+      "eligibility": "50% PCB (General) / 40% PCB (SC/ST/OBC); NEET qualifying only",
+      "notes": "Per-line flyer (2026-2027): tuition $6,500/yr, hostel $3,600/yr, OTC $2,000, TRC $300, Processing $250, FMGE $200/yr. An older PDF showed tuition $6,500 + accommodation&food $3,500 (G.Total $10,000/yr) with Processing ₹1,50,000 + $400 and Registration $1,800 one-time — VERIFY which is current.",
+      "source_doc": "European University Tbilisi flyer 2026-2027"
+    },
+    {
+      "college_name": "Caucasus International University (CIU)",
+      "country": "Georgia", "city": "Tbilisi", "currency": "USD",
+      "tuition_fee_annual": 6500, "mess_fee_annual": null, "hostel_fee_annual": 3600,
+      "otc_one_time": 2000, "counselling_fee_one_time": 250, "trc_one_time": 300,
+      "fmge_exam_fee_annual": 200, "medium": "English",
+      "tagline": "Excellence in education, global in vision.",
+      "highlights": [
+        "Internationally recognised degree",
+        "Modern infrastructure & laboratories",
+        "Experienced faculty",
+        "Safe, friendly & multicultural environment",
+        "Gateway to Europe & beyond"
+      ],
+      "notes": "FMGE exam fee $200/yr charged annually.",
+      "source_doc": "CIU Tbilisi fee flyer 2026-2027 (TRUeduLINK)"
+    },
+    {
+      "college_name": "University of Georgia",
+      "country": "Georgia", "city": "Tbilisi", "currency": "USD",
+      "tuition_fee_annual": 6500, "mess_fee_annual": null, "hostel_fee_annual": 3600,
+      "otc_one_time": 2000, "counselling_fee_one_time": 250, "trc_one_time": 300,
+      "fmge_exam_fee_annual": 200, "medium": "English",
+      "tagline": "A legacy of excellence, a future of opportunities.",
+      "highlights": [
+        "Globally recognised degree",
+        "Modern infrastructure & advanced labs",
+        "Experienced international faculty",
+        "Safe, friendly & multicultural environment",
+        "Gateway to Europe & worldwide opportunities"
+      ],
+      "notes": "FMGE exam fee $200/yr charged annually.",
+      "source_doc": "University of Georgia fee flyer 2026-2027 (TRUeduLINK)"
+    },
+    {
+      "college_name": "Grigol Robakidze University (GRUNI)",
+      "country": "Georgia", "city": "Tbilisi", "currency": "USD",
+      "tuition_fee_annual": 5500, "mess_fee_annual": null, "hostel_fee_annual": 3600,
+      "otc_one_time": 2000, "counselling_fee_one_time": 250, "trc_one_time": 300,
+      "fmge_exam_fee_annual": 200, "medium": "English",
+      "tagline": "Quality education · recognised degree · global opportunities.",
+      "highlights": [
+        "Globally recognised degree",
+        "Experienced international faculty",
+        "European-standard education",
+        "Safe, affordable & student-friendly"
+      ],
+      "notes": "FMGE exam fee $200/yr charged annually.",
+      "source_doc": "Grigol Robakidze University (GRUNI) fee flyer 2026-2027 (TRUeduLINK)"
+    },
+    {
+      "college_name": "Akaki Tsereteli State University (ATSU)",
+      "country": "Georgia", "city": "Kutaisi", "currency": "USD",
+      "tuition_fee_annual": 4900, "mess_fee_annual": null, "hostel_fee_annual": 3600,
+      "otc_one_time": 2500, "counselling_fee_one_time": 250, "trc_one_time": 300,
+      "fmge_exam_fee_annual": 200, "medium": "English",
+      "recognised_by": "WHO, NMC (per flyer)",
+      "tagline": "Affordable education, limitless opportunities.",
+      "highlights": [
+        "WHO & NMC recognised university",
+        "Experienced international faculty",
+        "Modern infrastructure & laboratories",
+        "Safe, friendly & multicultural environment",
+        "Gateway to Europe & beyond"
+      ],
+      "notes": "⚠️ CITY: flyer badge says 'Tbilisi', but ATSU's main campus is publicly Kutaisi — set to Kutaisi; confirm before publishing.",
+      "source_doc": "ATSU fee flyer 2026-2027 (TRUeduLINK)"
+    },
+    {
+      "college_name": "Avi Seena International Medical University",
+      "country": "Georgia", "city": "Tbilisi", "currency": "USD",
+      "tuition_fee_annual": 4900, "mess_fee_annual": null, "hostel_fee_annual": 3600,
+      "otc_one_time": 2500, "counselling_fee_one_time": 250, "trc_one_time": 300,
+      "fmge_exam_fee_annual": 200, "medium": "English",
+      "tagline": "Quality medical education, global opportunities.",
+      "highlights": [
+        "Internationally recognised degree",
+        "Experienced faculty",
+        "Modern labs & clinical training",
+        "Safe, friendly & multicultural environment",
+        "Gateway to Europe & beyond"
+      ],
+      "notes": "FMGE exam fee $200/yr charged annually.",
+      "source_doc": "Avi Seena International Medical University flyer 2026-2027 (TRUeduLINK)"
+    },
+    {
+      "college_name": "Karakalpak State Medical University (KMI)",
+      "country": "Uzbekistan", "city": "Nukus (Karakalpakstan)", "currency": "USD",
+      "tuition_fee_annual": 2900, "mess_fee_annual": 1200, "hostel_fee_annual": null,
+      "otc_one_time": 1550, "counselling_fee_one_time": 1500, "trc_one_time": null,
+      "fmge_exam_fee_annual": null,
+      "duration": "5 + 1 years (incl. internship)", "medium": "English",
+      "tagline": "Affordable English-medium MBBS with Indian food & culture.",
+      "highlights": [
+        "English medium · NMC syllabus followed",
+        "MCI / PLAB / USMLE coaching from Indian professors",
+        "Separate hostels for boys & girls",
+        "3-time Indian food available",
+        "Most affordable package in the catalogue"
+      ],
+      "notes": "TWO price cards. B2C (student): 1st-sem total $6,350; tuition $2,900/yr; mess $1,200/yr compulsory yr-1; hostel bundled yr-1 one-time $1,850; OTC = Processing $1,200 + Registration/Police $350; Counselling = Admin & Post-Arrival $1,500. B2B (agent): 1st-sem $4,500 first slab, 20+ seats $4,400, 30+ seats $4,300. Extra recurring: Development $600/yr + Visa&Registration $500/yr. $1=₹92.",
+      "source_doc": "KMI B2C 2026 + KMI/SSMU B2B 2026-27"
+    },
+    {
+      "college_name": "Samarkand State Medical University (SSMU)",
+      "country": "Uzbekistan", "city": "Samarkand", "currency": "USD",
+      "tuition_fee_annual": 3500, "mess_fee_annual": null, "hostel_fee_annual": 1850,
+      "otc_one_time": null, "counselling_fee_one_time": null, "trc_one_time": null,
+      "fmge_exam_fee_annual": null,
+      "duration": "5 + 1 years (incl. internship)", "medium": "English",
+      "tagline": "One of Uzbekistan's oldest medical universities.",
+      "highlights": [
+        "English medium · NMC syllabus",
+        "Established, government medical university",
+        "Full pre-departure & post-arrival support",
+        "Indian food & student community"
+      ],
+      "notes": "B2B package card. Tuition $3,500/yr steady (1st yr = 2×$1,750). hostel_fee $1,850 = FIRST-YEAR 'Hostel & Mess' bundle (compulsory yr 1). 1st-sem B2B total $5,500 first slab, 10+ seats $5,300, 25+ seats $5,000 — bundles Admin/Post-Arrival + OTC + Registration/Police. Extra recurring: Development $600/yr + Visa&Registration $500/yr.",
+      "source_doc": "KMI/SSMU B2B Package 2026-27"
+    },
+    {
+      "college_name": "International University of Kyrgyzstan (IUK)",
+      "country": "Kyrgyzstan", "city": "Bishkek", "currency": "USD",
+      "tuition_fee_annual": 5000, "mess_fee_annual": null, "hostel_fee_annual": 2200,
+      "otc_one_time": 2050, "counselling_fee_one_time": null, "trc_one_time": null,
+      "fmge_exam_fee_annual": null,
+      "duration": "5.5 years (incl. internship)", "medium": "English",
+      "recognised_by": "WHO, WFME, FAIMER (per flyer)",
+      "tagline": "MBBS / MD with integrated MCI, PLAB & USMLE coaching.",
+      "highlights": [
+        "Approved by WHO, WFME & FAIMER (per flyer)",
+        "MCI / PLAB / USMLE coaching included in tuition",
+        "NMC syllabus followed",
+        "Separate hostels · 3-time Indian food",
+        "September 2026 intake"
+      ],
+      "notes": "Per-semester flyer. Tuition $2,500/sem → $5,000/yr (2nd–10th); 11th sem $1,250. hostel_fee $2,200/yr = Hostel+Mess $1,100/sem × 2 (compulsory yr 1). OTC $2,050 = Admission $1,500 + Registration/Airport/Docs/Eligibility/E-Visa $500 + Hostel Security $50. Extra recurring: Visa Extension + Medical Insurance $350/yr. 1st-sem total $6,000.",
+      "source_doc": "IUK Kyrgyzstan MBBS/MD flyer 2026 (TRUeduLINK)"
+    },
+    {
+      "college_name": "University of East Sarajevo — Faculty of Medicine, Foča",
+      "country": "Bosnia & Herzegovina", "city": "Foča", "currency": "EUR",
+      "tuition_fee_annual": 3850, "mess_fee_annual": null, "hostel_fee_annual": 3000,
+      "otc_one_time": 2000, "counselling_fee_one_time": null, "trc_one_time": null,
+      "fmge_exam_fee_annual": null,
+      "duration": "6 years (MD program)", "medium": "English",
+      "recognised_by": "WHO, NMC (India), WDOMS, B&H Agency for Development of Higher Education",
+      "tagline": "A prestigious government university in Europe.",
+      "highlights": [
+        "Government university · 100% English medium",
+        "Recognised by WHO, NMC (India) & WDOMS",
+        "6-year MD program · European quality education",
+        "Modern laboratories, library & teaching hospital",
+        "Clinical exposure from early years"
+      ],
+      "notes": "Currency EUR. Tuition €3,850/yr, Hostel&Accommodation €3,000/yr, OTC €2,000 one-time. Visa Consultancy Fee ₹1,50,000 (INR — kept in notes, not mixed into EUR fields).",
+      "source_doc": "University of East Sarajevo, Foča — flyer 2025-26 (TRUeduLINK)"
+    },
+    {
+      "college_name": "Syktyvkar State University (Pitirim Sorokin)",
+      "country": "Russia", "city": "Syktyvkar", "currency": "RUB",
+      "tuition_fee_annual": 300150, "mess_fee_annual": null, "hostel_fee_annual": 20000,
+      "otc_one_time": null, "counselling_fee_one_time": null, "trc_one_time": null,
+      "fmge_exam_fee_annual": null,
+      "duration": "6 years", "medium": "English",
+      "tagline": "Study MBBS in Russia at a globally recognised university.",
+      "highlights": [
+        "Globally recognised university",
+        "Modern infrastructure & world-class education",
+        "Indian food & cultural environment",
+        "Affordable fees & quality education",
+        "Safe & secure environment"
+      ],
+      "notes": "Currency RUB. Tuition ₽300,150/yr all years. Hostel ₽50,000 yr-1 then ₽20,000/yr. 'All Medical Green Card' ₽33,000 yr-1 then ₽20,000/yr. Visa Extension ₽1,920/yr. Total/yr ₽385,070 (yr-1), ₽342,070 (yr 2+). B2B OTC = $1,000 USD (separate currency). Visa & air tickets NOT included.",
+      "source_doc": "Syktyvkar State University Russia flyer 2026-27 (TRUeduLINK)"
+    }
+  ]
+}

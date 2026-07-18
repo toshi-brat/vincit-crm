@@ -17,6 +17,10 @@ MAPPABLE_FIELDS = [
     "preferred_countries",
     "alt_phone",
     "budget",
+    "age",
+    "experience",
+    "qualification",
+    "profile",
 ]
 
 

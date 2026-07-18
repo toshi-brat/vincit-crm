@@ -18,6 +18,10 @@ const emptyLead = {
   neet_exam_year: "",
   preferred_countries: "",
   budget: "",
+  age: "",
+  experience: "",
+  qualification: "",
+  profile: "",
   assigned_to: "",
 };
 
@@ -25,6 +29,7 @@ export default function Leads() {
   const { user } = useAuth();
   const { currentId, current } = useVertical();
   const isAdmin = user?.role === "admin";
+  const isCareers = current?.slug === "careers";
 
   const [leads, setLeads] = useState([]);
   const [stages, setStages] = useState([]);
@@ -34,6 +39,8 @@ export default function Leads() {
     stage_id: "",
     source: "",
     assigned_to: "",
+    activity_on: "",
+    escalated_to_me: false,
   });
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyLead);
@@ -84,6 +91,13 @@ export default function Leads() {
     if (filters.stage_id) params.stage_id = filters.stage_id;
     if (filters.source) params.source = filters.source;
     if (filters.assigned_to) params.assigned_to = filters.assigned_to;
+    if (filters.activity_on) {
+      params.activity_on = filters.activity_on;
+      // A specific member picked → restrict to that member's own actions
+      if (filters.assigned_to && filters.assigned_to !== "unassigned")
+        params.activity_by = filters.assigned_to;
+    }
+    if (filters.escalated_to_me) params.escalated_to_me = true;
     const { data } = await api.get("/leads", { params });
     setLeads(data);
   }
@@ -170,10 +184,20 @@ export default function Leads() {
       Assignee: l.assignee?.name || "",
       Product: l.product?.name || "",
       Location: l.location || "",
-      "NEET Score": l.neet_score ?? "",
-      "NEET Exam Year": l.neet_exam_year ?? "",
-      "Preferred Countries": l.preferred_countries || "",
-      Budget: l.budget || "",
+      ...(isCareers
+        ? {
+            Age: l.age || "",
+            Qualification: l.qualification || "",
+            Profile: l.profile || "",
+            "Preferred Countries": l.preferred_countries || "",
+            Remarks: l.notes || "",
+          }
+        : {
+            "NEET Score": l.neet_score ?? "",
+            "NEET Exam Year": l.neet_exam_year ?? "",
+            "Preferred Countries": l.preferred_countries || "",
+            Budget: l.budget || "",
+          }),
       "Follow-up": l.follow_up_at || "",
       "Next Action": l.next_action || "",
       Notes: l.notes || "",
@@ -253,6 +277,7 @@ export default function Leads() {
             className="border rounded-md px-3 py-2 text-sm"
           >
             <option value="">All assignees</option>
+            <option value="unassigned">Unassigned</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -260,7 +285,67 @@ export default function Leads() {
             ))}
           </select>
         )}
+        {/* Worked-on date: leads acted on that day (combine with assignee) */}
+        <div
+          className={`flex items-center gap-1.5 border rounded-md px-2 py-1 text-sm ${
+            filters.activity_on
+              ? "border-indigo-300 bg-indigo-50"
+              : "border-gray-200"
+          }`}
+          title="Show leads worked on (activity) this date"
+        >
+          <span className="text-xs text-gray-500 pl-1">Worked</span>
+          <input
+            type="date"
+            value={filters.activity_on}
+            max={new Date().toISOString().slice(0, 10)}
+            onChange={(e) =>
+              setFilters({ ...filters, activity_on: e.target.value })
+            }
+            className="text-sm bg-transparent outline-none"
+          />
+          {filters.activity_on && (
+            <button
+              onClick={() => setFilters({ ...filters, activity_on: "" })}
+              className="text-gray-400 hover:text-gray-600 text-xs px-1"
+              title="Clear date"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+        <button
+          onClick={() =>
+            setFilters({ ...filters, escalated_to_me: !filters.escalated_to_me })
+          }
+          className={`rounded-md px-3 py-2 text-sm font-medium border ${
+            filters.escalated_to_me
+              ? "bg-amber-100 border-amber-300 text-amber-800"
+              : "border-gray-200 text-gray-500 hover:border-gray-300"
+          }`}
+          title="Show only leads escalated to me for senior follow-up"
+        >
+          ⚡ Senior follow-ups
+        </button>
       </div>
+
+      {filters.activity_on && (
+        <div className="mb-4 -mt-1 text-xs text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-md px-3 py-2">
+          Showing <b>{leads.length}</b> lead{leads.length === 1 ? "" : "s"}{" "}
+          {filters.assigned_to && filters.assigned_to !== "unassigned"
+            ? `${
+                members.find((m) => String(m.id) === String(filters.assigned_to))
+                  ?.name || "this member"
+              } worked on`
+            : "worked on"}{" "}
+          {new Date(filters.activity_on + "T00:00:00").toLocaleDateString(
+            undefined,
+            { weekday: "short", month: "short", day: "numeric" }
+          )}
+          . Open a lead → Activity tab to see exactly what changed, or use{" "}
+          <b>Daily Report</b> for a full per-member timeline.
+        </div>
+      )}
 
       {/* Bulk Actions Banner */}
       {selectedLeads.length > 0 && isAdmin && (
@@ -346,32 +431,63 @@ export default function Leads() {
             onChange={(e) => setForm({ ...form, location: e.target.value })}
             className="border rounded-md px-3 py-2 text-sm"
           />
-          <input
-            type="number"
-            placeholder="NEET Score"
-            value={form.neet_score}
-            onChange={(e) => setForm({ ...form, neet_score: e.target.value })}
-            className="border rounded-md px-3 py-2 text-sm"
-          />
-          <input
-            type="number"
-            placeholder="NEET Exam Year"
-            value={form.neet_exam_year}
-            onChange={(e) => setForm({ ...form, neet_exam_year: e.target.value })}
-            className="border rounded-md px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="Preferred Countries"
-            value={form.preferred_countries}
-            onChange={(e) => setForm({ ...form, preferred_countries: e.target.value })}
-            className="border rounded-md px-3 py-2 text-sm"
-          />
-          <input
-            placeholder="Budget"
-            value={form.budget}
-            onChange={(e) => setForm({ ...form, budget: e.target.value })}
-            className="border rounded-md px-3 py-2 text-sm"
-          />
+          {isCareers ? (
+            <>
+              <input
+                placeholder="Age"
+                value={form.age}
+                onChange={(e) => setForm({ ...form, age: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+              <input
+                placeholder="Qualification"
+                value={form.qualification}
+                onChange={(e) => setForm({ ...form, qualification: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+              <input
+                placeholder="Profile"
+                value={form.profile}
+                onChange={(e) => setForm({ ...form, profile: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+              <input
+                placeholder="Preferred Countries"
+                value={form.preferred_countries}
+                onChange={(e) => setForm({ ...form, preferred_countries: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+            </>
+          ) : (
+            <>
+              <input
+                type="number"
+                placeholder="NEET Score"
+                value={form.neet_score}
+                onChange={(e) => setForm({ ...form, neet_score: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                placeholder="NEET Exam Year"
+                value={form.neet_exam_year}
+                onChange={(e) => setForm({ ...form, neet_exam_year: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+              <input
+                placeholder="Preferred Countries"
+                value={form.preferred_countries}
+                onChange={(e) => setForm({ ...form, preferred_countries: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+              <input
+                placeholder="Budget"
+                value={form.budget}
+                onChange={(e) => setForm({ ...form, budget: e.target.value })}
+                className="border rounded-md px-3 py-2 text-sm"
+              />
+            </>
+          )}
           {isAdmin ? (
             <select
               value={form.assigned_to}
@@ -449,14 +565,26 @@ export default function Leads() {
                   <td className="px-4 py-3 text-gray-500">{l.company}</td>
                   <td className="px-4 py-3">{l.source}</td>
                   <td className="px-4 py-3">
-                    {st && (
-                      <span
-                        className="text-xs font-medium px-2 py-1 rounded-full text-white"
-                        style={{ backgroundColor: st.color }}
-                      >
-                        {st.name}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {st && (
+                        <span
+                          className="text-xs font-medium px-2 py-1 rounded-full text-white"
+                          style={{ backgroundColor: st.color }}
+                        >
+                          {st.name}
+                        </span>
+                      )}
+                      {l.escalation_status === "open" && (
+                        <span
+                          className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300"
+                          title={`Senior follow-up → ${
+                            l.escalated_to?.name || ""
+                          }${l.escalation_note ? `: ${l.escalation_note}` : ""}`}
+                        >
+                          ⚡ {l.escalated_to?.name || "Senior"}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-gray-500">
                     {isAdmin ? (

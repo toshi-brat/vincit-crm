@@ -31,10 +31,11 @@ services:
       # Uploaded report templates + generated reports — survives rebuilds
       - report_data:/app/data
     ports:
-      - "8000:8000"
+      # Loopback-only: nginx reverse-proxies this, no longer served directly
+      - "127.0.0.1:8000:8000"
 
   web:
-    build: 
+    build:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
@@ -43,7 +44,8 @@ services:
     depends_on:
       - api
     ports:
-      - "80:80"
+      # Loopback-only: nginx reverse-proxies this, no longer served directly
+      - "127.0.0.1:8080:80"
 
 volumes:
   pgdata:

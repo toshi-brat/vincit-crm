@@ -21,7 +21,12 @@ def _visible_lead_or_404(db: Session, lead_id: int, user: User) -> Lead:
     lead = db.get(Lead, lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
-    if user.role != Role.admin and lead.assigned_to != user.id:
+    # Owner, admin, or the senior it's escalated to may see it (mirrors leads router)
+    if (
+        user.role != Role.admin
+        and lead.assigned_to != user.id
+        and lead.escalated_to_id != user.id
+    ):
         raise HTTPException(status_code=404, detail="Lead not found")
     return lead
 

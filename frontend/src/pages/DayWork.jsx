@@ -128,14 +128,28 @@ function Section({ title, tone, count, children, empty }) {
 export default function DayWork() {
   const { user } = useAuth();
   const { currentId, current } = useVertical();
+  const isAdmin = user?.role === "admin";
   const [data, setData] = useState(null);
   const [openLeadId, setOpenLeadId] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [viewUserId, setViewUserId] = useState("");
 
   const load = useCallback(async () => {
     if (!currentId) return;
-    const { data } = await api.get("/daywork");
+    const params = viewUserId ? { user_id: viewUserId } : {};
+    const { data } = await api.get("/daywork", { params });
     setData(data);
-  }, [currentId]);
+  }, [currentId, viewUserId]);
+
+  useEffect(() => {
+    if (isAdmin && currentId) {
+      api
+        .get("/users", { params: { vertical_id: currentId } })
+        .then((r) => setMembers(r.data.filter((m) => m.active)));
+    }
+    setViewUserId("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId, isAdmin]);
 
   useEffect(() => {
     load();
@@ -157,21 +171,78 @@ export default function DayWork() {
 
   return (
     <div className="max-w-5xl">
-      <div className="mb-5">
-        <h1 className="text-xl font-bold text-slate-800">My Day</h1>
-        <p className="text-sm text-slate-500">
-          {current?.name} ·{" "}
-          {new Date(data.date + "T00:00:00").toLocaleDateString(undefined, {
-            weekday: "long",
-            month: "short",
-            day: "numeric",
-          })}{" "}
-          ·{" "}
-          {total === 0
-            ? "You're all caught up 🎉"
-            : `${total} to act on`}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">
+            {viewUserId ? `${data.viewing.name}'s Day` : "My Day"}
+          </h1>
+          <p className="text-sm text-slate-500">
+            {current?.name} ·{" "}
+            {new Date(data.date + "T00:00:00").toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "short",
+              day: "numeric",
+            })}{" "}
+            ·{" "}
+            {total === 0
+              ? "All caught up 🎉"
+              : `${total} to act on`}
+          </p>
+        </div>
+        {isAdmin && members.length > 0 && (
+          <div>
+            <label className="block text-[11px] text-slate-400 mb-1">
+              Viewing
+            </label>
+            <select
+              value={viewUserId}
+              onChange={(e) => setViewUserId(e.target.value)}
+              className="border rounded-lg px-3 py-1.5 text-sm bg-white"
+            >
+              <option value="">Me ({user.name})</option>
+              {members
+                .filter((m) => m.id !== user.id)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
       </div>
+
+      {data.counts.senior_followups > 0 && (
+        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-lg">⚡</span>
+            <span className="font-semibold text-amber-800">
+              Senior follow-ups assigned to you
+            </span>
+            <span className="text-xs font-bold rounded-full bg-amber-200 text-amber-800 px-2 py-0.5">
+              {data.counts.senior_followups}
+            </span>
+          </div>
+          <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-2">
+            {data.senior_followups.map((l) => (
+              <div key={l.id}>
+                <LeadRow
+                  lead={l}
+                  today={data.date}
+                  onOpen={setOpenLeadId}
+                  onPatch={patch}
+                />
+                {(l.escalated_by || l.escalation_note) && (
+                  <div className="text-[11px] text-amber-700 px-1 pt-1">
+                    {l.escalated_by ? `from ${l.escalated_by.name}` : ""}
+                    {l.escalation_note ? ` · "${l.escalation_note}"` : ""}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-6">
         <Section

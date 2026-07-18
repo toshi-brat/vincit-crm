@@ -1,0 +1,15 @@
+-- Fee-breakdown catalogue fields on products (abroad universities). Idempotent.
+BEGIN;
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS city VARCHAR(80);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS fee_currency VARCHAR(8) DEFAULT 'USD';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS tuition_fee INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS mess_fee INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS hostel_fee INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS otc_fee INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS counselling_fee INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS trc_fee INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS fmge_exam_fee INTEGER;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS recognised_by VARCHAR(160);
+
+COMMIT;

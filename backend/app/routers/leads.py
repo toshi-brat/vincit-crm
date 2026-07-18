@@ -1,5 +1,7 @@
+from datetime import date as date_cls, datetime, time, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from ..db import get_db
@@ -15,11 +17,22 @@ from ..models import (
     Stage,
     User,
 )
-from ..schemas import ActivityOut, LeadCreate, LeadOut, LeadUpdate
+from ..schemas import (
+    ActivityOut,
+    AssigneeOut,
+    EscalateRequest,
+    LeadCreate,
+    LeadOut,
+    LeadUpdate,
+    ResolveEscalationRequest,
+)
 from ..services import activity
 from ..services.notifications import notify
 
 router = APIRouter(prefix="/leads", tags=["leads"])
+
+# Business runs in India — anchor "worked on X date" to IST day boundaries.
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def _default_stage_id(db: Session, vertical_id: int) -> int:
@@ -37,7 +50,12 @@ def _visible_lead_or_404(db: Session, lead_id: int, user: User) -> Lead:
     lead = db.get(Lead, lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
-    if user.role != Role.admin and lead.assigned_to != user.id:
+    # Owner, admin, or the senior it's escalated to may see it
+    if (
+        user.role != Role.admin
+        and lead.assigned_to != user.id
+        and lead.escalated_to_id != user.id
+    ):
         raise HTTPException(status_code=404, detail="Lead not found")
     return lead
 
@@ -48,24 +66,48 @@ def list_leads(
     user: User = Depends(get_current_user),
     vertical_id: int = Depends(require_vertical),
     stage_id: int | None = None,
-    assigned_to: int | None = None,
+    assigned_to: str | None = None,
     product_id: int | None = None,
     source: str | None = None,
     q: str | None = Query(None, description="search name/email/phone/company"),
+    activity_on: str | None = Query(
+        None, description="YYYY-MM-DD (IST): only leads acted on that date"
+    ),
+    activity_by: int | None = Query(
+        None, description="restrict activity_on to this member (actor)"
+    ),
+    escalated_to_me: bool = Query(
+        False, description="only open senior follow-ups escalated to me"
+    ),
     limit: int = Query(5000, le=10000),
     offset: int = 0,
 ):
     stmt = (
         select(Lead)
-        .options(joinedload(Lead.assignee), joinedload(Lead.product))
+        .options(
+            joinedload(Lead.assignee),
+            joinedload(Lead.product),
+            joinedload(Lead.escalated_to),
+            joinedload(Lead.escalated_by),
+        )
         .where(Lead.vertical_id == vertical_id)
     )
 
-    # Members only ever see their own leads
+    # Members see their own leads plus any open senior follow-ups escalated to them
     if user.role != Role.admin:
-        stmt = stmt.where(Lead.assigned_to == user.id)
+        stmt = stmt.where(
+            or_(
+                Lead.assigned_to == user.id,
+                and_(
+                    Lead.escalated_to_id == user.id,
+                    Lead.escalation_status == "open",
+                ),
+            )
+        )
+    elif assigned_to == "unassigned":
+        stmt = stmt.where(Lead.assigned_to.is_(None))
     elif assigned_to is not None:
-        stmt = stmt.where(Lead.assigned_to == assigned_to)
+        stmt = stmt.where(Lead.assigned_to == int(assigned_to))
 
     if stage_id is not None:
         stmt = stmt.where(Lead.stage_id == stage_id)
@@ -84,8 +126,54 @@ def list_leads(
             )
         )
 
+    # "Worked on X date" — leads with an activity_log entry or comment on that
+    # IST day, optionally by a specific member (the actor). Lets an admin see
+    # exactly which leads a member touched on a given day.
+    if activity_on:
+        try:
+            day = date_cls.fromisoformat(activity_on)
+        except ValueError:
+            raise HTTPException(
+                status_code=400, detail="activity_on must be YYYY-MM-DD"
+            )
+        start = datetime.combine(day, time.min, tzinfo=IST)
+        end = start + timedelta(days=1)
+        act = select(ActivityLog.lead_id).where(
+            ActivityLog.created_at >= start, ActivityLog.created_at < end
+        )
+        com = select(Comment.lead_id).where(
+            Comment.created_at >= start, Comment.created_at < end
+        )
+        if activity_by is not None:
+            act = act.where(ActivityLog.user_id == activity_by)
+            com = com.where(Comment.user_id == activity_by)
+        stmt = stmt.where(or_(Lead.id.in_(act), Lead.id.in_(com)))
+
+    if escalated_to_me:
+        stmt = stmt.where(
+            Lead.escalated_to_id == user.id, Lead.escalation_status == "open"
+        )
+
     stmt = stmt.order_by(Lead.created_at.desc()).limit(limit).offset(offset)
     return db.scalars(stmt).all()
+
+
+@router.get("/members", response_model=list[AssigneeOut])
+def assignable_members(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    vertical_id: int = Depends(require_vertical),
+):
+    """Active people who can take a senior escalation in this vertical — members
+    of the vertical plus all admins. Available to any user (for the picker)."""
+    return db.scalars(
+        select(User)
+        .where(
+            User.active.is_(True),
+            or_(User.role == Role.admin, User.verticals.any(id=vertical_id)),
+        )
+        .order_by(User.name)
+    ).all()
 
 
 @router.get("/{lead_id}", response_model=LeadOut)
@@ -95,6 +183,107 @@ def get_lead(
     user: User = Depends(get_current_user),
 ):
     return _visible_lead_or_404(db, lead_id, user)
+
+
+@router.post("/{lead_id}/escalate", response_model=LeadOut)
+def escalate_lead(
+    lead_id: int,
+    payload: EscalateRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Flag a lead for a senior's follow-up. Owner keeps the lead; the senior
+    gets it in their 'Senior follow-ups' queue. Any owner (or admin) may do it."""
+    lead = _visible_lead_or_404(db, lead_id, user)
+    if user.role != Role.admin and lead.assigned_to != user.id:
+        raise HTTPException(
+            status_code=403, detail="Only the lead owner can assign to a senior"
+        )
+    senior = db.get(User, payload.to_user_id)
+    if not senior or not senior.active:
+        raise HTTPException(status_code=404, detail="Selected member not found")
+    if senior.id == lead.assigned_to:
+        raise HTTPException(
+            status_code=400, detail="Lead is already owned by that member"
+        )
+    if lead.vertical_id not in user_vertical_ids(db, senior):
+        raise HTTPException(
+            status_code=400, detail="That member has no access to this vertical"
+        )
+    lead.escalated_to_id = senior.id
+    lead.escalated_by_id = user.id
+    lead.escalated_at = datetime.now(timezone.utc)
+    lead.escalation_note = payload.note
+    lead.escalation_status = "open"
+    lead.escalation_resolved_at = None
+    note_suffix = f": {payload.note}" if payload.note else ""
+    activity.log(
+        db, lead.id, user.id, "escalated",
+        f"Assigned to {senior.name} for senior follow-up{note_suffix}",
+    )
+    notify(
+        db, senior.id, "escalated",
+        f"Senior follow-up: {lead.name}",
+        body=payload.note or f"{user.name} asked you to follow up.",
+        lead_id=lead.id,
+    )
+    db.commit()
+    db.refresh(lead)
+    return lead
+
+
+@router.post("/{lead_id}/resolve-escalation", response_model=LeadOut)
+def resolve_escalation(
+    lead_id: int,
+    payload: ResolveEscalationRequest = ResolveEscalationRequest(),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Mark a senior follow-up done. The senior, the owner, or an admin may resolve.
+    The resolver may optionally move the lead to a new stage in the same action."""
+    lead = _visible_lead_or_404(db, lead_id, user)
+    if lead.escalation_status != "open":
+        raise HTTPException(status_code=400, detail="No open senior follow-up")
+    if user.role != Role.admin and user.id not in (
+        lead.escalated_to_id,
+        lead.assigned_to,
+    ):
+        raise HTTPException(status_code=403, detail="Not allowed to resolve this")
+
+    if payload.stage_id is not None and payload.stage_id != lead.stage_id:
+        new_stage = db.get(Stage, payload.stage_id)
+        if not new_stage or new_stage.vertical_id != lead.vertical_id:
+            raise HTTPException(
+                status_code=400, detail="Stage belongs to a different vertical"
+            )
+        old_stage = db.get(Stage, lead.stage_id)
+        lead.stage_id = payload.stage_id
+        activity.log(
+            db, lead.id, user.id, "stage_changed",
+            f"{old_stage.name if old_stage else '?'} → {new_stage.name}",
+        )
+        if lead.assigned_to and lead.assigned_to != user.id:
+            notify(
+                db, lead.assigned_to, "stage_changed",
+                f"{lead.name} moved to {new_stage.name}",
+                lead_id=lead.id,
+            )
+
+    lead.escalation_status = "resolved"
+    lead.escalation_resolved_at = datetime.now(timezone.utc)
+    activity.log(
+        db, lead.id, user.id, "escalation_resolved",
+        f"Senior follow-up resolved by {user.name}",
+    )
+    if lead.escalated_by_id and lead.escalated_by_id != user.id:
+        notify(
+            db, lead.escalated_by_id, "escalation_resolved",
+            f"Senior follow-up done: {lead.name}",
+            lead_id=lead.id,
+        )
+    db.commit()
+    db.refresh(lead)
+    return lead
 
 
 @router.get("/{lead_id}/activity", response_model=list[ActivityOut])

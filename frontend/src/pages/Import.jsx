@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../api/client";
 import { useVertical } from "../vertical/VerticalContext";
 
-const FIELDS = [
+const MBBS_FIELDS = [
   { key: "name", label: "Name", required: true },
   { key: "email", label: "Email" },
   { key: "phone", label: "Phone" },
@@ -16,6 +16,22 @@ const FIELDS = [
   { key: "budget", label: "Budget" },
   { key: "notes", label: "Notes" },
 ];
+
+const CAREERS_FIELDS = [
+  { key: "name", label: "Name", required: true },
+  { key: "age", label: "Age" },
+  { key: "qualification", label: "Qualification" },
+  { key: "phone", label: "Phone" },
+  { key: "email", label: "Email" },
+  { key: "profile", label: "Profile" },
+  { key: "location", label: "Location" },
+  { key: "preferred_countries", label: "Preferred Countries" },
+  { key: "notes", label: "Remarks" },
+];
+
+function fieldsFor(slug) {
+  return slug === "careers" ? CAREERS_FIELDS : MBBS_FIELDS;
+}
 
 // Guess a column for a field by fuzzy name match
 function guess(columns, field) {
@@ -31,7 +47,11 @@ function guess(columns, field) {
     neet_exam_year: ["neet year", "exam year", "year", "batch"],
     preferred_countries: ["preferred", "country", "countries", "destinations"],
     budget: ["budget", "finance", "cost", "fee"],
-    notes: ["note", "notes", "comment", "message", "remark"],
+    age: ["age", "dob", "date of birth"],
+    experience: ["experience", "exp", "years"],
+    qualification: ["qualification", "education", "degree", "qual"],
+    profile: ["profile", "role", "designation", "position"],
+    notes: ["remark", "note", "notes", "comment", "message"],
   };
   const lc = columns.map((c) => c.toLowerCase());
   for (const h of hints[field] || []) {
@@ -52,6 +72,8 @@ export default function Import() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const FIELDS = fieldsFor(current?.slug);
 
   useEffect(() => {
     if (!currentId) return;

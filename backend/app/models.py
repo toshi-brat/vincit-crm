@@ -125,6 +125,72 @@ class Product(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+    # Counselling-tool fields (MBBS abroad + India-private catalog entries)
+    kind: Mapped[str] = mapped_column(String(30), default="abroad_university")
+    budget_min_lakh: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    budget_max_lakh: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    medium: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    fmge_pass_rate: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    nmc_recognized: Mapped[bool] = mapped_column(Boolean, default=True)
+    wdoms_listed: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    # Fee-breakdown catalogue (abroad universities). Amounts in `fee_currency`.
+    city: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    fee_currency: Mapped[str] = mapped_column(String(8), default="USD")
+    tuition_fee: Mapped[int | None] = mapped_column(Integer, nullable=True)   # per year
+    mess_fee: Mapped[int | None] = mapped_column(Integer, nullable=True)      # per year
+    hostel_fee: Mapped[int | None] = mapped_column(Integer, nullable=True)    # per year
+    otc_fee: Mapped[int | None] = mapped_column(Integer, nullable=True)       # one-time
+    counselling_fee: Mapped[int | None] = mapped_column(Integer, nullable=True)  # one-time
+    trc_fee: Mapped[int | None] = mapped_column(Integer, nullable=True)       # one-time
+    fmge_exam_fee: Mapped[int | None] = mapped_column(Integer, nullable=True)  # per year
+    recognised_by: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    tagline: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    highlights: Mapped[str | None] = mapped_column(Text, nullable=True)  # one bullet per line
+
+    # Brochure imagery — filenames under DATA_DIR/product_images (volume-backed)
+    logo_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    photo_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class IndiaCollegeCutoff(Base):
+    """Verified NEET closing-rank data for India govt/private MBBS admission, sourced
+    from official MCC/state counselling PDFs. Backs the counselling screener tool."""
+
+    __tablename__ = "india_college_cutoffs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    college_name: Mapped[str] = mapped_column(String(200))
+    college_type: Mapped[str] = mapped_column(String(30))  # central_govt | state_govt | deemed | state_private
+    state: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    quota: Mapped[str] = mapped_column(String(30))  # AIQ | state | management | nri
+    category: Mapped[str] = mapped_column(String(10))  # General | OBC | SC | ST | EWS | PwD
+    round: Mapped[str] = mapped_column(String(20))  # round1 | round2 | mopup | stray
+    year: Mapped[int] = mapped_column(Integer)
+    closing_rank: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    closing_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    annual_fee: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CounsellingRound(Base):
+    """Admin-editable reference content explaining what happens/changes at each
+    MCC/state counselling round. Backs the borderline-govt guidance block."""
+
+    __tablename__ = "counselling_rounds_playbook"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    round_key: Mapped[str] = mapped_column(String(20), unique=True)
+    round_label: Mapped[str] = mapped_column(String(60))
+    typical_window: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    what_happens: Mapped[str] = mapped_column(Text)
+    what_changes_template: Mapped[str] = mapped_column(Text)
+    order_index: Mapped[int] = mapped_column(Integer, default=0)
+
 
 class Lead(Base):
     __tablename__ = "leads"
@@ -144,6 +210,12 @@ class Lead(Base):
     alt_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     budget: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
+    # Careers vertical specifics
+    age: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    experience: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    qualification: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    profile: Mapped[str | None] = mapped_column(String(160), nullable=True)
+
     # Day work: when to next follow up, and what to do
     follow_up_at: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     next_action: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -159,6 +231,25 @@ class Lead(Base):
         ForeignKey("users.id"), nullable=True, index=True
     )
 
+    # Senior escalation: owner (assigned_to) keeps the lead but flags it for a
+    # senior's follow-up. Orthogonal to stage — the funnel position is unchanged.
+    escalated_to_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True, index=True
+    )
+    escalated_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    escalated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    escalation_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    escalation_status: Mapped[str | None] = mapped_column(
+        String(12), nullable=True, index=True
+    )  # open | resolved | None (never escalated)
+    escalation_resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -166,8 +257,25 @@ class Lead(Base):
 
     stage: Mapped["Stage"] = relationship(back_populates="leads")
     product: Mapped["Product | None"] = relationship()
-    assignee: Mapped["User | None"] = relationship()
+    assignee: Mapped["User | None"] = relationship(foreign_keys=[assigned_to])
+    escalated_to: Mapped["User | None"] = relationship(foreign_keys=[escalated_to_id])
+    escalated_by: Mapped["User | None"] = relationship(foreign_keys=[escalated_by_id])
     vertical: Mapped["Vertical"] = relationship()
+
+
+class LoginLog(Base):
+    """One row per successful login — lets admins see when members signed in."""
+
+    __tablename__ = "login_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    ip_address: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+
+    user: Mapped["User"] = relationship()
 
 
 class Comment(Base):
@@ -180,6 +288,7 @@ class Comment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped["User"] = relationship()
+    lead: Mapped["Lead"] = relationship()
 
 
 class ActivityLog(Base):
@@ -193,6 +302,7 @@ class ActivityLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped["User | None"] = relationship()
+    lead: Mapped["Lead"] = relationship()
 
 
 class ImportBatch(Base):
@@ -392,3 +502,26 @@ class GeneratedResume(Base):
     generated_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     storage_path: Mapped[str] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ApiKey(Base):
+    """A scoped credential for inbound lead ingestion (e.g. Facebook Lead Ads via
+    a connector). The plaintext key is shown once at creation; only its SHA-256
+    hash is stored. Scoped to one vertical; new leads default to `source`."""
+
+    __tablename__ = "api_keys"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))  # human label, e.g. "FB — Careers"
+    key_prefix: Mapped[str] = mapped_column(String(20), index=True)  # shown in UI, e.g. "vk_live_ab12"
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # sha256 hex
+    vertical_id: Mapped[int] = mapped_column(ForeignKey("verticals.id"), index=True)
+    source: Mapped[str] = mapped_column(String(80), default="facebook")  # default lead source tag
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    vertical: Mapped["Vertical"] = relationship()
